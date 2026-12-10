@@ -8,6 +8,9 @@ on:
         description: GitLab CE patch version
         required: true
         type: string
+      staged_build:
+        description: Optional run ID and attempt (e.g. 123456-1) to retest staged images
+        type: string
 
 permissions:
   contents: read
@@ -39,15 +42,18 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       IMAGE: huchengsheng/gitlab
+      STAGED_BUILD: ${{ inputs.staged_build }}
     steps:
       - uses: actions/checkout@v4
       - name: Build for the native platform
+        if: env.STAGED_BUILD == ''
         run: docker build --build-arg VERSION="$VERSION" -t gitlab-test .
       - uses: docker/login-action@v4
         with:
           username: huchengsheng
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Stage the native image by digest
+        if: env.STAGED_BUILD == ''
         env:
           ARCH: ${{ matrix.arch }}
         run: |
@@ -55,19 +61,31 @@ jobs:
           docker tag gitlab-test "$ref"
           docker push "$ref"
           docker image inspect "$ref" --format '{{index .RepoDigests 0}}' > "digest-$ARCH"
+      - name: Load staged native image for retesting
+        if: env.STAGED_BUILD != ''
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          [[ "$STAGED_BUILD" =~ ^[0-9]+-[0-9]+$ ]]
+          ref="$IMAGE:build-$STAGED_BUILD-$ARCH"
+          docker pull --platform "linux/$ARCH" "$ref"
+          docker tag "$ref" gitlab-test
+          docker image inspect "$ref" --format '{{index .RepoDigests 0}}' > "digest-$ARCH"
       - name: Check version and application startup
         run: |
           test "$(docker run --rm --entrypoint cat gitlab-test /home/git/gitlab/VERSION)" = "$VERSION"
           docker tag gitlab-test "$IMAGE:ci"
           export GITLAB_IMAGE_VERSION=ci
           docker compose up -d
-          if ! timeout 18m bash -ec 'until curl -fsS --max-time 5 "http://localhost:10080/-/readiness?all=1"; do
+          if ! timeout 18m bash -ec 'until docker compose exec -T gitlab curl -fsS --max-time 5 "http://127.0.0.1/-/readiness?all=1"; do
             test "$(docker inspect -f "{{.RestartCount}}" "$(docker compose ps -q gitlab)")" -lt 2
             sleep 10
           done'; then
             docker compose logs --tail 100
+            docker compose exec -T gitlab sh -c 'tail -n 35 /var/log/gitlab/supervisor/*.log /home/git/gitlab/log/production.log' || true
             exit 1
           fi
+          curl --fail --silent --show-error http://localhost:10080/users/sign_in --output /dev/null
       - uses: actions/upload-artifact@v4
         with:
           name: digest-${{ matrix.arch }}

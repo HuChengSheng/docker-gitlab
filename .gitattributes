@@ -1,0 +1,4 @@
+*.sh text eol=lf
+assets/runtime/** text eol=lf
+assets/build/** text eol=lf
+VERSION text eol=lf

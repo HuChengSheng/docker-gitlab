@@ -10,7 +10,22 @@ services:
 
   postgresql:
     restart: always
-    image: kkimurak/sameersbn-postgresql:16
+    image: huchengsheng/postgresql:18.7
+    command: ["-c", "max_locks_per_transaction=128"]
+    post_start:
+      - command:
+          - /bin/bash
+          - -ec
+          - |
+            until [ "$$(cat /proc/1/comm)" = postgres ] && pg_isready -q; do sleep 2; done
+            psql -v ON_ERROR_STOP=1 -U postgres -d "$$DB_NAME" -v role="$$DB_USER" <<'SQL'
+            GRANT CREATE ON SCHEMA public TO :"role";
+            SQL
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U \"$$DB_USER\" -d \"$$DB_NAME\" -Atqc \"SELECT has_schema_privilege(current_user, 'public', 'create')\" | grep -qx t"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
     volumes:
       - postgresql-data:/var/lib/postgresql:Z
     environment:
@@ -21,10 +36,12 @@ services:
 
   gitlab:
     restart: always
-    image: sameersbn/gitlab:18.4.1
+    image: huchengsheng/gitlab:${GITLAB_IMAGE_VERSION:-19.6.3}
     depends_on:
-      - redis
-      - postgresql
+      redis:
+        condition: service_started
+      postgresql:
+        condition: service_healthy
     ports:
       - "10080:80"
       - "10022:22"

@@ -2,7 +2,6 @@
 set -e
 
 GITLAB_CLONE_URL=https://gitlab.com/gitlab-org/gitlab-foss.git
-GITLAB_SHELL_URL=https://gitlab.com/gitlab-org/gitlab-shell/-/archive/v${GITLAB_SHELL_VERSION}/gitlab-shell-v${GITLAB_SHELL_VERSION}.tar.bz2
 GITLAB_PAGES_URL=https://gitlab.com/gitlab-org/gitlab-pages.git
 GITLAB_GITALY_URL=https://gitlab.com/gitlab-org/gitaly.git
 
@@ -94,7 +93,15 @@ exec_as_git git config --global --add safe.directory /home/git/gitlab
 
 # shallow clone gitlab-foss
 echo "Cloning gitlab-foss v.${GITLAB_VERSION}..."
-exec_as_git git clone -q -b v${GITLAB_VERSION} --depth 1 ${GITLAB_CLONE_URL} ${GITLAB_INSTALL_DIR}
+# The CE mirror published the 19.4.12 release commit without a v19.4.12 tag.
+source_ref="refs/tags/v${GITLAB_VERSION}"
+if [[ ${GITLAB_VERSION} == 19.4.12 ]]; then
+  source_ref=e40c5902eb2af5f76044304f40d0244846bb70c8
+fi
+exec_as_git git init -q "${GITLAB_INSTALL_DIR}"
+exec_as_git git -C "${GITLAB_INSTALL_DIR}" fetch --depth 1 "${GITLAB_CLONE_URL}" "${source_ref}"
+exec_as_git git -C "${GITLAB_INSTALL_DIR}" checkout -q --detach FETCH_HEAD
+test "$(cat "${GITLAB_INSTALL_DIR}/VERSION")" = "${GITLAB_VERSION}"
 
 find "${GITLAB_BUILD_DIR}/patches/gitlabhq" -name "*.patch" | while read -r patch_file; do
   printf "Applying patch %s for gitlab-foss...\n" "${patch_file}"
@@ -103,6 +110,8 @@ done
 
 GITLAB_SHELL_VERSION=${GITLAB_SHELL_VERSION:-$(cat ${GITLAB_INSTALL_DIR}/GITLAB_SHELL_VERSION)}
 GITLAB_PAGES_VERSION=${GITLAB_PAGES_VERSION:-$(cat ${GITLAB_INSTALL_DIR}/GITLAB_PAGES_VERSION)}
+GITALY_SERVER_VERSION=$(cat "${GITLAB_INSTALL_DIR}/GITALY_SERVER_VERSION")
+GITLAB_SHELL_URL="https://gitlab.com/gitlab-org/gitlab-shell/-/archive/v${GITLAB_SHELL_VERSION}/gitlab-shell-v${GITLAB_SHELL_VERSION}.tar.bz2"
 
 # install bundler: use version specified in Gemfile.lock
 BUNDLER_VERSION="$(grep "BUNDLED WITH" ${GITLAB_INSTALL_DIR}/Gemfile.lock -A 1 | grep -v "BUNDLED WITH" | tr -d "[:space:]")"
@@ -110,8 +119,9 @@ gem install bundler:"${BUNDLER_VERSION}"
 
 # download golang
 echo "Downloading Go ${GOLANG_VERSION}..."
-wget -cnv https://storage.googleapis.com/golang/go${GOLANG_VERSION}.linux-amd64.tar.gz -P ${GITLAB_BUILD_DIR}/
-tar -xf ${GITLAB_BUILD_DIR}/go${GOLANG_VERSION}.linux-amd64.tar.gz -C /tmp/
+go_archive="go${GOLANG_VERSION}.linux-$(dpkg --print-architecture).tar.gz"
+wget -nv "https://go.dev/dl/${go_archive}" -O "${GITLAB_BUILD_DIR}/${go_archive}"
+tar -xf "${GITLAB_BUILD_DIR}/${go_archive}" -C /tmp/
 
 # install gitlab-shell
 echo "Downloading gitlab-shell v.${GITLAB_SHELL_VERSION}..."
@@ -173,7 +183,7 @@ rm -rf ${GITLAB_GITALY_BUILD_DIR}
 
 # remove go
 go clean --modcache
-rm -rf ${GITLAB_BUILD_DIR}/go${GOLANG_VERSION}.linux-amd64.tar.gz ${GOROOT}
+rm -rf "${GITLAB_BUILD_DIR}/${go_archive}" "${GOROOT}"
 
 # revert `rake gitlab:setup` changes from gitlabhq/gitlabhq@a54af831bae023770bf9b2633cc45ec0d5f5a66a
 exec_as_git sed -i 's/db:reset/db:setup/' ${GITLAB_INSTALL_DIR}/lib/tasks/gitlab/setup.rake
@@ -207,11 +217,11 @@ exec_as_git cp ${GITLAB_INSTALL_DIR}/config/gitlab.yml.example ${GITLAB_INSTALL_
 cp ${GITLAB_BUILD_DIR}/config/database.yml.postgresql ${GITLAB_INSTALL_DIR}/config/database.yml
 chown ${GITLAB_USER}: ${GITLAB_INSTALL_DIR}/config/database.yml
 
-# Installs nodejs packages required to compile webpack
-exec_as_git yarn install --production --pure-lockfile
-
-echo "Compiling assets. Please be patient, this could take a while..."
-exec_as_git bundle exec rake gitlab:assets:compile USE_DB=false SKIP_STORAGE_VALIDATION=true NODE_OPTIONS="--max-old-space-size=8192"
+# Use the web assets shipped with this exact CE release on both architectures.
+test "$(cat /release-rails/VERSION)" = "${GITLAB_VERSION}"
+test -d /release-rails/public/assets
+mkdir -p "${GITLAB_INSTALL_DIR}/public/assets"
+cp -a /release-rails/public/assets/. "${GITLAB_INSTALL_DIR}/public/assets/"
 
 # remove auto generated ${GITLAB_DATA_DIR}/config/secrets.yml
 rm -rf ${GITLAB_DATA_DIR}/config/secrets.yml
@@ -354,7 +364,6 @@ command=bundle exec puma --config ${GITLAB_INSTALL_DIR}/config/puma.rb --environ
 user=git
 autostart=true
 autorestart=true
-stopsignal=QUIT
 stdout_logfile=${GITLAB_LOG_DIR}/supervisor/%(program_name)s.log
 stderr_logfile=${GITLAB_LOG_DIR}/supervisor/%(program_name)s.log
 EOF

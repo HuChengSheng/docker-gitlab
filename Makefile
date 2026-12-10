@@ -1,3 +1,5 @@
+IMAGE := huchengsheng/gitlab
+VERSION := $(strip $(file <VERSION))
 all: build
 
 help:
@@ -11,14 +13,11 @@ help:
 	@echo "   5. make purge        - stop and remove the container"
 
 build:
-	@docker build --tag=sameersbn/gitlab . \
+	@docker build --tag=$(IMAGE):$(VERSION) --build-arg VERSION=$(VERSION) . \
 		--build-arg BUILD_DATE="$(shell date +"%Y-%m-%d %H:%M:%S%:z")" \
 		--build-arg VCS_REF=$(shell git rev-parse --short HEAD)
 
 release: build
-	@docker build --tag=sameersbn/gitlab:$(shell cat VERSION) . \
-		--build-arg BUILD_DATE="$(shell date +"%Y-%m-%d %H:%M:%S%:z")" \
-		--build-arg VCS_REF=$(git describe --tags --always)
 
 quickstart:
 	@echo "Starting postgresql container..."

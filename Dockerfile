@@ -1,22 +1,22 @@
-FROM ubuntu:noble-20250910
-
-ARG VERSION=18.4.1
+ARG VERSION=19.6.3
+FROM gitlab/gitlab-ce:${VERSION}-ce.0 AS release
+FROM ubuntu:noble-20261120.1
+ARG VERSION
 
 ENV GITLAB_VERSION=${VERSION} \
-    RUBY_VERSION=3.2.9 \
-    RUBY_SOURCE_SHA256SUM="abbad98db9aeb152773b0d35868e50003b8c467f3d06152577c4dfed9d88ed2a" \
-    RUBYGEMS_VERSION=3.7.2 \
-    GOLANG_VERSION=1.24.7 \
-    GITLAB_SHELL_VERSION=14.45.2 \
-    GITLAB_PAGES_VERSION=18.4.1 \
-    GITALY_SERVER_VERSION=18.4.1 \
+    RUBY_VERSION=3.4.13 \
+    RUBY_SOURCE_SHA256SUM="d0d3bf3dd8c224a3c3b7ecd816a0f1b2cbcf4f87b5afcbdbe91d3fef177f351a" \
+    RUBYGEMS_VERSION=4.1.2 \
+    GOLANG_VERSION=1.27.5 \
     GITLAB_USER="git" \
     GITLAB_HOME="/home/git" \
     GITLAB_LOG_DIR="/var/log/gitlab" \
     GITLAB_CACHE_DIR="/etc/docker-gitlab" \
     RAILS_ENV=production \
     NODE_ENV=production \
-    NO_SOURCEMAPS=true
+    NO_SOURCEMAPS=true \
+    POSTGRESQL_SERVER_REQUIRED_VERSION_MINIMUM=170000 \
+    POSTGRESQL_SERVER_TESTED_VERSION_MAXIMUM=180007
 
 ENV GITLAB_INSTALL_DIR="${GITLAB_HOME}/gitlab" \
     GITLAB_SHELL_INSTALL_DIR="${GITLAB_HOME}/gitlab-shell" \
@@ -33,12 +33,10 @@ RUN apt-get update \
 
 RUN set -ex && \
     mkdir -p /etc/apt/keyrings \
- && wget --quiet -O - https://keyserver.ubuntu.com/pks/lookup?op=get\&search=0xe1dd270288b4e6030699e45fa1715d88e1df1f24 | gpg --dearmor -o /etc/apt/keyrings/git-core.gpg \
- && echo "deb [signed-by=/etc/apt/keyrings/git-core.gpg] http://ppa.launchpad.net/git-core/ppa/ubuntu noble main" >> /etc/apt/sources.list \
  && wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /etc/apt/keyrings/postgres.gpg \
- && echo 'deb [signed-by=/etc/apt/keyrings/postgres.gpg] http://apt.postgresql.org/pub/repos/apt/ noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
+ && echo 'deb [signed-by=/etc/apt/keyrings/postgres.gpg] https://apt.postgresql.org/pub/repos/apt/ noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
  && wget --quiet -O - https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
- && echo 'deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main' > /etc/apt/sources.list.d/nodesource.list \
+ && echo 'deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main' > /etc/apt/sources.list.d/nodesource.list \
  && wget --quiet -O - https://dl.yarnpkg.com/debian/pubkey.gpg | gpg --dearmor -o /etc/apt/keyrings/yarn.gpg \
  && echo 'deb [signed-by=/etc/apt/keyrings/yarn.gpg] https://dl.yarnpkg.com/debian/ stable main' > /etc/apt/sources.list.d/yarn.list \
  && wget --quiet -O - https://nginx.org/keys/nginx_signing.key | gpg --dearmor -o /etc/apt/keyrings/nginx-archive-keyring.gpg \
@@ -48,8 +46,9 @@ RUN set -ex && \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
       sudo supervisor logrotate locales curl \
+      meson \
       nginx openssh-server redis-tools \
-      postgresql-client-13 postgresql-client-14 postgresql-client-15 postgresql-client-16 postgresql-client-17 \
+      postgresql-client-17 postgresql-client-18 \
       python3 python3-docutils nodejs yarn gettext-base graphicsmagick \
       libpq5 zlib1g libyaml-dev libssl-dev libgdbm-dev libre2-dev \
       libreadline-dev libncurses5-dev libffi-dev curl openssh-server libxml2-dev libxslt-dev \
@@ -61,7 +60,8 @@ RUN set -ex && \
  && rm -rf /var/lib/apt/lists/* /etc/nginx/conf.d/default.conf
 
 COPY assets/build/ ${GITLAB_BUILD_DIR}/
-RUN bash ${GITLAB_BUILD_DIR}/install.sh
+RUN --mount=type=bind,from=release,source=/opt/gitlab/embedded/service/gitlab-rails,target=/release-rails \
+    bash ${GITLAB_BUILD_DIR}/install.sh
 
 COPY assets/runtime/ ${GITLAB_RUNTIME_DIR}/
 COPY entrypoint.sh /sbin/entrypoint.sh
@@ -79,7 +79,9 @@ LABEL \
     org.label-schema.name=gitlab \
     org.label-schema.vendor=damagehead \
     org.label-schema.url="https://github.com/sameersbn/docker-gitlab" \
-    org.label-schema.vcs-url="https://github.com/sameersbn/docker-gitlab.git" \
+    org.opencontainers.image.source="https://github.com/HuChengSheng/docker-gitlab" \
+    org.opencontainers.image.version="${VERSION}" \
+    org.label-schema.vcs-url="https://github.com/HuChengSheng/docker-gitlab.git" \
     org.label-schema.vcs-ref=${VCS_REF} \
     com.damagehead.gitlab.license=MIT
 

@@ -1,6 +1,24 @@
-# huchengsheng/gitlab:19.6.3
+# GitLab Community Edition for AMD64 and ARM64
 
-[![CircleCI](https://circleci.com/gh/sameersbn/docker-gitlab/tree/master.svg?style=svg)](https://circleci.com/gh/sameersbn/docker-gitlab/tree/master)
+Run GitLab CE on an x86-64 or ARM64 Linux host with the same Docker image tag. This fork of `sameersbn/docker-gitlab` keeps the `/home/git/data` volume, environment variables and `app:start` entrypoint. PostgreSQL and Redis run as separate services. [Docker Hub](https://hub.docker.com/r/huchengsheng/gitlab) · [Quick start](#quick-start)
+
+```sh
+docker pull huchengsheng/gitlab:19.6.3
+```
+
+## Published images
+
+| Release line | Verified patch tag |
+| --- | --- |
+| `19.6` | `19.6.3` |
+| `19.5` | `19.5.10` |
+| `19.4` | `19.4.12` |
+
+**Upgrading from 19.4 to 19.6 requires a stop at 19.5.** Upgrade to `19.5.10`, wait for background migrations to finish, then upgrade to `19.6.3`. [Upgrade guide](DOCKERHUB.md) · [GitLab upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
+
+GitHub Actions builds each patch on native AMD64 and ARM64 runners and checks application startup before publishing the multi-platform tag. [Build and publish workflow](https://github.com/HuChengSheng/docker-gitlab/actions/workflows/publish.yml)
+
+## Contents
 
 - [Introduction](#introduction)
     - [Changelog](Changelog.md)
@@ -70,10 +88,6 @@
 - [Container Registry](docs/container_registry.md)
 - [Deploy in Docker Swarm mode, with HTTPS handled by Traefik proxy and Docker Registry](docs/docker-swarm-traefik-registry.md)
 - [References](#references)
-
-## Published images
-
-AMD64 and ARM64 builds use the same Docker Hub tag. See [published versions and required upgrade stops](DOCKERHUB.md).
 
 ## Introduction
 

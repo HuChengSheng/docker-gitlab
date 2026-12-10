@@ -34,7 +34,7 @@ jobs:
         run: |
           [[ "$VERSION" =~ ^19\.(4|5|6)\.[0-9]+$ ]]
           [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          test "$(gh api "repos/$GH_REPO/commits/$SOURCE_COMMIT" --jq .sha)" = "$SOURCE_COMMIT"
+          test "$(gh api "repos/$GH_REPO/commits/$VERSION" --jq .sha)" = "$SOURCE_COMMIT"
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -72,5 +72,5 @@ jobs:
           if gh release view "$VERSION" >/dev/null 2>&1; then
             gh release edit "$VERSION" --notes-file notes.md
           else
-            gh release create "$VERSION" --target "$SOURCE_COMMIT" --title "GitLab CE $VERSION" --notes-file notes.md
+            gh release create "$VERSION" --verify-tag --title "GitLab CE $VERSION" --notes-file notes.md
           fi

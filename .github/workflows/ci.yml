@@ -1,0 +1,55 @@
+name: Validate GitLab image
+
+on:
+  pull_request:
+    branches:
+      - master
+      - '19.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-start:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate branch and VERSION
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          version="$(tr -d '\r\n' < VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$BASE_REF" =~ ^[0-9]+\.[0-9]+$ && "${version%.*}" != "$BASE_REF" ]]; then
+            echo "::error::VERSION $version does not belong to maintenance branch $BASE_REF"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build image
+        run: docker build --build-arg VERSION="$VERSION" -t gitlab-test .
+
+      - name: Verify embedded version
+        run: test "$(docker run --rm --entrypoint cat gitlab-test /home/git/gitlab/VERSION)" = "$VERSION"
+
+      - name: Start application and wait for readiness
+        run: |
+          docker tag gitlab-test huchengsheng/gitlab:ci
+          export GITLAB_IMAGE_VERSION=ci
+          docker compose up -d
+          if ! timeout 18m bash -ec 'until docker compose exec -T gitlab curl -fsS --max-time 5 "http://127.0.0.1/-/readiness?all=1"; do
+            test "$(docker inspect -f "{{.RestartCount}}" "$(docker compose ps -q gitlab)")" -lt 2
+            sleep 10
+          done'; then
+            docker compose logs --tail 100
+            exit 1
+          fi
+          curl --fail --silent --show-error http://localhost:10080/users/sign_in --output /dev/null

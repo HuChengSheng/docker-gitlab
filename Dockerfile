@@ -1,4 +1,4 @@
-ARG VERSION=19.6.3
+ARG VERSION=19.5.10
 FROM gitlab/gitlab-ce:${VERSION}-ce.0 AS release
 FROM ubuntu:noble-20261120.1
 ARG VERSION

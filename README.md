@@ -147,6 +147,19 @@ Your docker host needs to have 1GB or more of available RAM to run GitLab. Pleas
 
 ## Installation
 
+### Building with limited disk space
+
+The official CE stage supplies the Rails version and precompiled assets. Docker's VFS driver can copy entire layers when the build or a container starts. Check `docker info`, `docker system df`, free space and inodes on the Docker host. Use a dedicated BuildKit worker with overlayfs. On a rootless host without kernel overlay support, use a worker image containing fuse-overlayfs with access to /dev/fuse and set `--buildkitd-flags '--oci-worker-snapshotter=fuse-overlayfs'` at builder creation.
+
+```sh
+docker buildx create --name gitlab-verify --driver docker-container --bootstrap
+docker buildx inspect gitlab-verify
+bash scripts/build-oci.sh gitlab-verify amd64 /var/tmp/gitlab-amd64.oci
+docker buildx du --builder gitlab-verify
+```
+
+Run the other architecture separately with `arm64` and a different output path. Prefer a native worker. Place the archive on a filesystem with room for the compressed image, outside the checkout. Allow space on the worker for the uncompressed CE stage, toolchains, modules and build output. This command does not push or load an image. Import each archive into an overlay-backed runtime for the startup and restore tests. Remove the dedicated builder with `docker buildx rm gitlab-verify` when finished. Keep deployment volumes and shared caches intact.
+
 Automated builds of the image are available on [Dockerhub](https://hub.docker.com/r/huchengsheng/gitlab) and is the recommended method of installation.
 
 ```bash
@@ -2654,6 +2667,8 @@ See [Rake Tasks](#rake-tasks) for more information on executing rake tasks.
 Usage when using `docker-compose` can also be found there.
 
 ### Upgrading
+
+If you supply custom [Pages mTLS settings](https://gitlab.com/gitlab-org/gitlab-pages/-/blob/v19.6.3/README.md), check `tls-client-auth-domains` before deployment. Use valid host names, one comma-separated list in a configuration file or repeated CLI flags. Matching ignores case. Confirm that client authentication actually requires certificates. Test the original Host with and without a certificate, including namespace-in-path deployments. Check startup warnings for domains where enforcement is unavailable.
 
 > **Important Notice**
 >

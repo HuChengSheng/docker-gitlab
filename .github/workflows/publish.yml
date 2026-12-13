@@ -2,15 +2,6 @@ name: Publish GitLab CE
 on:
   push:
     tags: ['[0-9]*']
-  workflow_dispatch:
-    inputs:
-      version:
-        description: GitLab CE patch version
-        required: true
-        type: string
-      staged_build:
-        description: Optional run ID and attempt (e.g. 123456-1) to retest staged images
-        type: string
 
 permissions:
   contents: read
@@ -22,11 +13,18 @@ jobs:
       version: ${{ steps.check.outputs.version }}
       minor: ${{ steps.check.outputs.minor }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: check
         env:
-          VERSION: ${{ inputs.version || github.ref_name }}
+          VERSION: ${{ github.ref_name }}
         run: |
-          [[ "$VERSION" =~ ^19\.(4|5|6)\.[0-9]+$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(cat VERSION)" = "$VERSION"
+          test "$(sed -n 's/^ARG VERSION=//p' Dockerfile)" = "$VERSION"
+          git fetch --no-tags origin "refs/heads/${VERSION%.*}"
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "minor=${VERSION%.*}" >> "$GITHUB_OUTPUT"
 
@@ -42,34 +40,21 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       IMAGE: huchengsheng/gitlab
-      STAGED_BUILD: ${{ inputs.staged_build }}
     steps:
       - uses: actions/checkout@v4
       - name: Build for the native platform
-        if: env.STAGED_BUILD == ''
         run: docker build --build-arg VERSION="$VERSION" -t gitlab-test .
       - uses: docker/login-action@v4
         with:
           username: huchengsheng
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Stage the native image by digest
-        if: env.STAGED_BUILD == ''
         env:
           ARCH: ${{ matrix.arch }}
         run: |
           ref="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ARCH"
           docker tag gitlab-test "$ref"
           docker push "$ref"
-          docker image inspect "$ref" --format '{{index .RepoDigests 0}}' > "digest-$ARCH"
-      - name: Load staged native image for retesting
-        if: env.STAGED_BUILD != ''
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          [[ "$STAGED_BUILD" =~ ^[0-9]+-[0-9]+$ ]]
-          ref="$IMAGE:build-$STAGED_BUILD-$ARCH"
-          docker pull --platform "linux/$ARCH" "$ref"
-          docker tag "$ref" gitlab-test
           docker image inspect "$ref" --format '{{index .RepoDigests 0}}' > "digest-$ARCH"
       - name: Check version and application startup
         run: |

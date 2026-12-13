@@ -25,3 +25,31 @@ bundle() {
 unset BACKUP
 execute_raketask gitlab:env:info 'LABEL=two words *'
 echo 'PASS template allowlist and Rake argument boundaries'
+
+# Reproduce a cold start without booting Rails. Check for an existing custom file too.
+(
+  temp=$(mktemp -d)
+  trap 'rm -rf "$temp"' EXIT
+  GITLAB_INSTALL_DIR=$temp/rails
+  GITLAB_SHELL_INSTALL_DIR=$temp/shell
+  mkdir "$GITLAB_INSTALL_DIR" "$GITLAB_SHELL_INSTALL_DIR"
+  secret=$GITLAB_INSTALL_DIR/.gitlab_shell_secret
+  link=$GITLAB_SHELL_INSTALL_DIR/.gitlab_shell_secret
+  gitlab_prepare_shell_secret
+  [[ -s $secret && $link -ef $secret && $(stat -c %a "$secret") == 600 ]]
+  original=$(sha256sum "$secret")
+  gitlab_prepare_shell_secret
+  [[ $original == "$(sha256sum "$secret")" ]]
+  unlink "$link"
+  echo custom > "$link"
+  gitlab_prepare_shell_secret
+  [[ $(<"$link") == custom && ! -L $link ]]
+  unlink "$link"
+  ln -s "$temp/missing" "$link"
+  if gitlab_prepare_shell_secret 2>/dev/null; then exit 1; fi
+  [[ $(readlink "$link") == "$temp/missing" ]]
+  unlink "$link"
+  : > "$secret"
+  if gitlab_prepare_shell_secret 2>/dev/null; then exit 1; fi
+)
+echo 'PASS first-boot Shell secret, restart and custom file protection'

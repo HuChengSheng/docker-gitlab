@@ -9,18 +9,18 @@ services:
 
   postgresql:
     restart: always
-    image: kkimurak/sameersbn-postgresql:16
+    image: ${GITLAB_POSTGRESQL_IMAGE:?Select a verified PostgreSQL 17 or 18 image for this volume}
     volumes:
       - /srv/docker/gitlab/postgresql:/var/lib/postgresql:Z
     environment:
       - DB_USER=gitlab
       - DB_PASS=password
       - DB_NAME=gitlabhq_production
-      - DB_EXTENSION=pg_trgm
+      - DB_EXTENSION=pg_trgm,btree_gist
 
   gitlab:
     restart: always
-    image: huchengsheng/gitlab:19.6.3
+    image: huchengsheng/gitlab:19.4.12
     depends_on:
       - redis
       - postgresql

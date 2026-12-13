@@ -9,7 +9,7 @@ services:
 
   postgresql:
     restart: always
-    image: kkimurak/sameersbn-postgresql:16
+    image: ${GITLAB_POSTGRESQL_IMAGE:?Select a verified PostgreSQL 17 or 18 image for this volume}
     volumes:
       - postgresql:/var/lib/postgresql:Z
     environment:
@@ -20,7 +20,7 @@ services:
 
   gitlab:
     restart: always
-    image: huchengsheng/gitlab:19.6.3
+    image: huchengsheng/gitlab:19.4.12
     volumes:
       - gitlab-data:/home/git/data:Z
       - gitlab-logs:/var/log/gitlab

@@ -1,10 +1,10 @@
 # Changelog
 
 **19.4.12 (maintenance candidate)**
+- Add a single-platform OCI build path for overlay workers. Preserve literal backup names, Pages domains and explicit template arguments.
 - Pin application examples to 19.4.12 and require an explicit compatible database image in legacy Compose examples to prevent accidental major upgrades.
 
-This file only reflects the changes that are made in this image. Please refer to the upstream GitLab [CHANGELOG](https://
-gitlab.com/gitlab-org/gitlab-foss/blob/master/CHANGELOG.md) for the list of changes in GitLab.
+This file only reflects the changes that are made in this image. Please refer to the upstream GitLab [CHANGELOG](https://gitlab.com/gitlab-org/gitlab-foss/blob/master/CHANGELOG.md) for the list of changes in GitLab.
 
 ## 18.4.1
 

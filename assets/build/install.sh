@@ -183,7 +183,8 @@ rm -rf ${GITLAB_GITALY_BUILD_DIR}
 
 # remove go
 go clean --modcache
-rm -rf "${GITLAB_BUILD_DIR}/${go_archive}" "${GOROOT}"
+rm -f "${GITLAB_BUILD_DIR:?}/${go_archive:?}"
+rm -rf "${GOROOT:?}"
 
 # revert `rake gitlab:setup` changes from gitlabhq/gitlabhq@a54af831bae023770bf9b2633cc45ec0d5f5a66a
 exec_as_git sed -i 's/db:reset/db:setup/' ${GITLAB_INSTALL_DIR}/lib/tasks/gitlab/setup.rake

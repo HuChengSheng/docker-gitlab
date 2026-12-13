@@ -3,8 +3,12 @@
 Run GitLab CE on an x86-64 or ARM64 Linux host with the same Docker image tag. This fork of `sameersbn/docker-gitlab` keeps the `/home/git/data` volume, environment variables and `app:start` entrypoint. PostgreSQL and Redis run as separate services. [Docker Hub](https://hub.docker.com/r/huchengsheng/gitlab) · [Quick start](#quick-start)
 
 ```sh
-docker pull huchengsheng/gitlab:19.6.3
+docker pull huchengsheng/gitlab:19.5.10
 ```
+
+This branch defaults to GitLab CE `19.5.10`. Check the rendered image with `docker compose config --images`. Remove stale `GITLAB_IMAGE_VERSION` overrides only after checking the [required stops](https://docs.gitlab.com/update/upgrade_paths/) and [background migrations](https://docs.gitlab.com/update/background_migrations/). The December 9 [patches](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-3-released/) add no migrations of their own.
+
+The two Swarm examples and the Keycloak and Registry examples previously selected PostgreSQL 16. They now require `GITLAB_POSTGRESQL_IMAGE` in the Compose or stack environment. It has no default and takes a full image reference for a compatible PostgreSQL 17 or 18 deployment. For a **new** data volume, one example is `export GITLAB_POSTGRESQL_IMAGE=huchengsheng/postgresql:18.7`. For existing data, migrate separately on a verified copy first. Start the database before GitLab and verify that `gitlab` can create objects in the public schema of `gitlabhq_production`. The main Compose file handles the grant and requires no new setting.
 
 ## Published images
 
@@ -143,10 +147,23 @@ Your docker host needs to have 1GB or more of available RAM to run GitLab. Pleas
 
 ## Installation
 
+### Building with limited disk space
+
+The official CE stage supplies the Rails version and precompiled assets. Docker's VFS driver can copy entire layers when the build or a container starts. Check `docker info`, `docker system df`, free space and inodes on the Docker host. Use a dedicated BuildKit worker with overlayfs. On a rootless host without kernel overlay support, use a worker image containing fuse-overlayfs with access to /dev/fuse and set `--buildkitd-flags '--oci-worker-snapshotter=fuse-overlayfs'` at builder creation.
+
+```sh
+docker buildx create --name gitlab-verify --driver docker-container --bootstrap
+docker buildx inspect gitlab-verify
+bash scripts/build-oci.sh gitlab-verify amd64 /var/tmp/gitlab-amd64.oci
+docker buildx du --builder gitlab-verify
+```
+
+Run the other architecture separately with `arm64` and a different output path. Prefer a native worker. Place the archive on a filesystem with room for the compressed image, outside the checkout. Allow space on the worker for the uncompressed CE stage, toolchains, modules and build output. This command does not push or load an image. Import each archive into an overlay-backed runtime for the startup and restore tests. Remove the dedicated builder with `docker buildx rm gitlab-verify` when finished. Keep deployment volumes and shared caches intact.
+
 Automated builds of the image are available on [Dockerhub](https://hub.docker.com/r/huchengsheng/gitlab) and is the recommended method of installation.
 
 ```bash
-docker pull huchengsheng/gitlab:19.6.3
+docker pull huchengsheng/gitlab:19.5.10
 ```
 
 Build the same version from this checkout with `make build`.
@@ -210,7 +227,7 @@ Volumes can be mounted in docker by specifying the `-v` option in the docker run
 ```bash
 docker run --name gitlab -d \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 ### Database
@@ -221,37 +238,7 @@ GitLab uses a database backend to store its data. You can configure this image t
 
 #### PostgreSQL
 
-**Important note:** This image is shipped with different versions of the `postgresql-client`.
-
-During the startup of the container, the major version of the database system is checked based on the specified connection destination. Only the version of the `postgresql-client`, that matches the major version of the Postgres database is used. If the major version of any version of the included clients does not match, the latest client is used (but may cause issues). All other versions of the `postgresql-client` are deleted at runtime.
-
-This behavior can be checked using the command `docker logs` and an output like the following should be available:
-
-````sh
-…
-Configuring gitlab::database
-- Installing postgresql client to avoid version mismatch on dumping
--- Detected server version: 160009
-- Generating /home/git/.postgresqlrc
-16 postgresql:5432 gitlabhq_production
-- Uninstalling unused client(s): postgresql-client-13 postgresql-client-14 postgresql-client-15 postgresql-client-17
-…
-````
-
-Please note furthermore, that only compatible versions of the `postgresql-client` to GitLab are shipped with this image. Currently, these belong to
-
-- `postgresql-client-13`,
-- `postgresql-client-14`,
-- `postgresql-client-15`,
-- `postgresql-client-16`,
-- and `postgresql-client-17`.
-
-***Notes:***
-
-- GitLab CE version 13.7.0 and later requires PostgreSQL version 12.x.
-- GitLab CE version 16.0.0 and later requires PostgreSQL version 13.x.
-- GitLab CE version 17.0.0 and later requires PostgreSQL version 14.x.
-- GitLab CE version 18.0.0 and later requires PostgreSQL version 16.x.
+This image includes PostgreSQL clients 17 and 18. Use a matching supported server and check the selected client in startup logs before backing up.
 
 ##### External PostgreSQL Server
 
@@ -261,9 +248,13 @@ The image also supports using an external PostgreSQL Server. This is also contro
 CREATE ROLE gitlab with LOGIN CREATEDB PASSWORD 'password';
 CREATE DATABASE gitlabhq_production;
 GRANT ALL PRIVILEGES ON DATABASE gitlabhq_production to gitlab;
+\connect gitlabhq_production
+GRANT CREATE ON SCHEMA public TO gitlab;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 ```
 
-Additionally, since GitLab `8.6.0` the `pg_trgm` extension should also be loaded for the `gitlabhq_production` database.
+Run these commands with an administrative psql session on a fresh database.
 
 We are now ready to start the GitLab application.
 
@@ -275,70 +266,16 @@ docker run --name gitlab -d \
     --env 'DB_NAME=gitlabhq_production' \
     --env 'DB_USER=gitlab' --env 'DB_PASS=password' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 ##### Linking to PostgreSQL Container
 
-You can link this image with a postgresql container for the database requirements. The alias of the postgresql server container should be set to **postgresql** while linking with the gitlab image.
-
-If a postgresql container is linked, only the `DB_HOST` and `DB_PORT` settings are automatically retrieved using the linkage. You may still need to set other database connection parameters such as the `DB_NAME`, `DB_USER`, `DB_PASS` and so on.
-
-To illustrate linking with a postgresql container, we will use the [sameersbn/postgresql](https://github.com/sameersbn/docker-postgresql) image. When using postgresql image in production you should mount a volume for the postgresql data store. Please refer the [README](https://github.com/sameersbn/docker-postgresql/blob/master/README.md) of docker-postgresql for details.
-
-First, let's pull the postgresql image from the docker index.
-
-```bash
-docker pull kkimurak/sameersbn-postgresql:16
-```
-
-For data persistence lets create a store for the postgresql and start the container.
-
-SELinux users are also required to change the security context of the mount point so that it plays nicely with selinux.
-
-```bash
-mkdir -p /srv/docker/gitlab/postgresql
-sudo chcon -Rt svirt_sandbox_file_t /srv/docker/gitlab/postgresql
-```
-
-The run command looks like this.
-
-```bash
-docker run --name gitlab-postgresql -d \
-    --env 'DB_NAME=gitlabhq_production' \
-    --env 'DB_USER=gitlab' --env 'DB_PASS=password' \
-    --env 'DB_EXTENSION=pg_trgm' \
-    --volume /srv/docker/gitlab/postgresql:/var/lib/postgresql \
-    kkimurak/sameersbn-postgresql:16
-```
-
-The above command will create a database named `gitlabhq_production` and also create a user named `gitlab` with the password `password` with access to the `gitlabhq_production` database.
-
-We are now ready to start the GitLab application.
-
-```bash
-docker run --name gitlab -d --link gitlab-postgresql:postgresql \
-    --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
-```
-
-Here the image will also automatically fetch the `DB_NAME`, `DB_USER` and `DB_PASS` variables from the postgresql container as they are specified in the `docker run` command for the postgresql container. This is made possible using the magic of docker links and works with the following images:
-
-- [postgres](https://hub.docker.com/_/postgres/),
-- [kkimurak/sameersbn-postgresql](https://hub.docker.com/r/kkimurak/sameersbn-postgresql), or
-- [sameersbn/postgresql](https://quay.io/repository/sameersbn/postgresql/) .
+For a fresh installation, follow [the Compose example](docker-compose.yml). It sets up `pg_trgm` and `btree_gist`, grants the GitLab role CREATE on the public schema and waits for that privilege before starting Rails. Retain the existing database volume and secrets on a patch update.
 
 ##### Upgrading PostgreSQL
 
-When this Gitlab image upgrades its dependency on specific version of PostgreSQL you will need to make sure to use corresponding version of PostgreSQL.
-
-If you are setting a brand new install, there is no data migration involved. However, if you already have an existing setup, the PostgreSQL data will need to be migrated as you are upgrading the version of PostgreSQL.
-
-If you are using PostgreSQL image other than [sameersbn/postgresql](https://quay.io/repository/sameersbn/postgresql/) you will need make sure that the image you are using can handle migration itself, **or**, you will need to migrate the data yourself before starting newer version of PostgreSQL.
-
-Following project provides Docker image that handles migration of PostgreSQL data: [tianon/postgres-upgrade](https://hub.docker.com/r/tianon/postgres-upgrade/)
-
-After migration of the data, verify that other PostgreSQL configuration files in its data folder are copied over as well. One such file is `pg_hba.conf`, it will need to be copied from old version data folder into new version data folder.
+Plan [database upgrades](https://docs.gitlab.com/administration/postgresql/) separately. Stop writers and confirm a full restore to an isolated instance first. Check server and client versions, extensions, ownership and schema privileges after migration.
 
 ### Redis
 
@@ -357,7 +294,7 @@ The image can be configured to use an external redis server. The configuration s
 ```bash
 docker run --name gitlab -it --rm \
     --env 'REDIS_HOST=192.168.1.100' --env 'REDIS_PORT=6379' \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 #### Linking to Redis Container
@@ -384,7 +321,7 @@ We are now ready to start the GitLab application.
 
 ```bash
 docker run --name gitlab -d --link gitlab-redis:redisio \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 #### Mail
@@ -397,7 +334,7 @@ If you are using Gmail then all you need to do is:
 docker run --name gitlab -d \
     --env 'SMTP_USER=USER@gmail.com' --env 'SMTP_PASS=PASSWORD' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 Please refer the [Available Configuration Parameters](#available-configuration-parameters) section for the list of SMTP parameters that can be specified.
@@ -417,7 +354,7 @@ docker run --name gitlab -d \
     --env 'IMAP_USER=USER@gmail.com' --env 'IMAP_PASS=PASSWORD' \
     --env 'GITLAB_INCOMING_EMAIL_ADDRESS=USER+%{key}@gmail.com' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 Please refer the [Available Configuration Parameters](#available-configuration-parameters) section for the list of IMAP parameters that can be specified.
@@ -501,7 +438,7 @@ docker run --name gitlab -d \
     --env 'GITLAB_SSH_PORT=10022' --env 'GITLAB_PORT=10443' \
     --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 In this configuration, any requests made over the plain http protocol will automatically be redirected to use the https protocol. However, this is not optimal when using a load balancer.
@@ -517,7 +454,7 @@ docker run --name gitlab -d \
  --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
  --env 'NGINX_HSTS_MAXAGE=2592000' \
  --volume /srv/docker/gitlab/gitlab:/home/git/data \
- huchengsheng/gitlab:19.6.3
+ huchengsheng/gitlab:19.5.10
 ```
 
 If you want to completely disable HSTS set `NGINX_HSTS_ENABLED` to `false`.
@@ -540,7 +477,7 @@ docker run --name gitlab -d \
     --env 'GITLAB_SSH_PORT=10022' --env 'GITLAB_PORT=443' \
     --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 Again, drop the `--env 'SSL_SELF_SIGNED=true'` option if you are using CA certified SSL certificates.
@@ -588,7 +525,7 @@ Let's assume we want to deploy our application to '/git'. GitLab needs to know t
 docker run --name gitlab -it --rm \
     --env 'GITLAB_RELATIVE_URL_ROOT=/git' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 GitLab will now be accessible at the `/git` path, e.g. `http://www.example.com/git`.
@@ -815,14 +752,14 @@ Also the container processes seem to be executed as the host's user/group `1000`
 ```bash
 docker run --name gitlab -it --rm [options] \
     --env "USERMAP_UID=$(id -u git)" --env "USERMAP_GID=$(id -g git)" \
-    huchengsheng/gitlab:19.6.3
+    huchengsheng/gitlab:19.5.10
 ```
 
 When changing this mapping, all files and directories in the mounted data volume `/home/git/data` have to be re-owned by the new ids. This can be achieved automatically using the following command:
 
 ```bash
 docker run --name gitlab -d [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:sanitize
+    huchengsheng/gitlab:19.5.10 app:sanitize
 ```
 
 #### Piwik
@@ -848,7 +785,7 @@ Here is a part of example `docker-compose.yml`:
 ````yml
 services:
   gitlab:
-    image: huchengsheng/gitlab:19.6.3
+    image: huchengsheng/gitlab:19.5.10
     environment:
     - GITLAB_FEATURE_FLAGS_DISABLE_TARGETS=auto_devops_banner_disabled,ci_enable_live_trace
     - GITLAB_FEATURE_FLAGS_ENABLE_TARGETS=git_push_create_all_pipelines,build_service_proxy
@@ -2577,7 +2514,7 @@ Execute the rake task to create a backup.
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:backup:create
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:backup:create
 ```
 
 A backup will be created in the backups folder of the [Data Store](#data-store). You can change the location of the backups using the `GITLAB_BACKUP_DIR` configuration parameter.
@@ -2612,14 +2549,14 @@ you need to prepare the database:
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake db:setup
+    huchengsheng/gitlab:19.5.10 app:rake db:setup
 ```
 
 Execute the rake task to restore a backup. Make sure you run the container in interactive mode `-it`.
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:backup:restore
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:backup:restore
 ```
 
 The list of all available backups will be displayed in reverse chronological order. Select the backup you want to restore and continue.
@@ -2628,7 +2565,7 @@ To avoid user interaction in the restore operation, specify the timestamp, date 
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
 ```
 
 When using `docker-compose` you may use the following command to execute the restore.
@@ -2677,7 +2614,7 @@ The `app:rake` command allows you to run gitlab rake tasks. To run a rake task s
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:env:info
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:env:info
 ```
 
 You can also use `docker exec` to run rake tasks on running gitlab instance. For example,
@@ -2690,7 +2627,7 @@ Similarly, to import bare repositories into GitLab project instance
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:import:repos
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:import:repos
 ```
 
 Or
@@ -2721,7 +2658,7 @@ Copy all the **bare** git repositories to the `repositories/` directory of the [
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:import:repos
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:import:repos
 ```
 
 Watch the logs and your repositories should be available into your new gitlab container.
@@ -2731,11 +2668,13 @@ Usage when using `docker-compose` can also be found there.
 
 ### Upgrading
 
+If you supply custom [Pages mTLS settings](https://gitlab.com/gitlab-org/gitlab-pages/-/blob/v19.5.10/README.md), check `tls-client-auth-domains` before deployment. Use valid host names, one comma-separated list in a configuration file or repeated CLI flags. Matching ignores case. Confirm that client authentication actually requires certificates. Test the original Host with and without a certificate, including namespace-in-path deployments. Check startup warnings for domains where enforcement is unavailable.
+
 > **Important Notice**
 >
 > Since GitLab release `8.6.0` PostgreSQL users should enable `pg_trgm` extension on the GitLab database. Refer to GitLab's [Postgresql Requirements](http://doc.gitlab.com/ce/install/requirements.html#postgresql-requirements) for more information
 >
-> If you're using `sameersbn/postgresql` then please upgrade to `kkimurak/sameersbn-postgresql:16` or later and add `DB_EXTENSION=pg_trgm,btree_gist` to the environment of the PostgreSQL container (see: <https://github.com/sameersbn/docker-gitlab/blob/master/docker-compose.yml#L21>).
+> Confirm PostgreSQL 17 or 18 and both required extensions before upgrading GitLab.
 >
 > Please keep in mind that:
 >
@@ -2746,18 +2685,18 @@ Usage when using `docker-compose` can also be found there.
 >
 > If you're using PostgreSQL image other than the above, please review section [Upgrading PostgreSQL](#upgrading-postgresql).
 
-GitLabHQ releases new versions on the 22nd of every month, bugfix releases immediately follow. I update this project almost immediately when a release is made (at least it has been the case so far). If you are using the image in production environments I recommend that you delay updates by a couple of days after the gitlab release, allowing some time for the dust to settle down.
+Check the [maintenance policy](https://docs.gitlab.com/policy/maintenance/) and the branch-specific [upgrade notes](https://docs.gitlab.com/update/versions/gitlab_19_changes/) before updating.
 
 To upgrade to newer gitlab releases, simply follow this 4 step upgrade procedure.
 
 > **Note**
 >
-> Upgrading to `huchengsheng/gitlab:19.6.3` from `sameersbn/gitlab:7.x.x` can cause issues. It is therefore required that you first upgrade to `sameersbn/gitlab:8.0.5-1` before upgrading to `sameersbn/gitlab:8.1.0` or higher.
+> Upgrading to `huchengsheng/gitlab:19.5.10` from `sameersbn/gitlab:7.x.x` can cause issues. It is therefore required that you first upgrade to `sameersbn/gitlab:8.0.5-1` before upgrading to `sameersbn/gitlab:8.1.0` or higher.
 
 - **Step 1**: Update the docker image.
 
 ```bash
-docker pull huchengsheng/gitlab:19.6.3
+docker pull huchengsheng/gitlab:19.5.10
 ```
 
 - **Step 2**: Stop and remove the currently running image
@@ -2787,7 +2726,7 @@ Replace `x.x.x` with the version you are upgrading from. For example, if you are
 > **Note**: Since Gitlab 17.8 you need to provide `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`,`GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY` and `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT`. If not provided, these keys will be generated by gitlab. The image can be started without setting these parameters, **but you will lose the settings when you shutting down the container without taking a backup of `secrets.yml` and settings stored securely (such as the Dependency Proxy) will be unusable and unrecoverable.**
 
 ```bash
-docker run --name gitlab -d [OPTIONS] huchengsheng/gitlab:19.6.3
+docker run --name gitlab -d [OPTIONS] huchengsheng/gitlab:19.5.10
 ```
 
 ### Shell Access
@@ -2823,7 +2762,7 @@ You can also set your `docker-compose.yml` [healthcheck](https://docs.docker.com
 ```yml
 services:
   gitlab:
-    image: huchengsheng/gitlab:19.6.3
+    image: huchengsheng/gitlab:19.5.10
     healthcheck:
       test: ["CMD", "/usr/local/sbin/healthcheck"]
       interval: 1m
@@ -2847,3 +2786,7 @@ docker inspect --format "{{json .State.Health }}" $(docker-compose ps -q gitlab)
 - <https://github.com/gitlabhq/gitlab-recipes/blob/master/web-server/nginx/gitlab-ssl>
 - <https://github.com/jpetazzo/nsenter>
 - <https://jpetazzo.github.io/2014/03/23/lxc-attach-nsinit-nsenter-docker-0-9/>
+
+### Gitaly fails on a new installation
+
+Before Gitaly starts, the entrypoint creates a missing GitLab Shell link to the Rails secret. Existing files are preserved. If startup reports a broken link or an empty secret, check the mounts, the link target and read access for the GitLab user. Restore the matching secret from your backup. Do not delete or regenerate production secrets to bypass this check.

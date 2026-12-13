@@ -1,12 +1,14 @@
 #!/bin/bash
 set -e
 
-for file in /gitlab-configs /run/secrets/gitlab-secrets; do
-	if [[ -e "$file" ]]; then
-		echo "Loading $file"
-		source "$file"
-	fi
-done
+if [[ -e /gitlab-configs ]]; then
+  echo "Loading /gitlab-configs"
+  source /gitlab-configs
+fi
+if [[ -e /run/secrets/gitlab-secrets ]]; then
+  echo "Loading /run/secrets/gitlab-secrets"
+  source /run/secrets/gitlab-secrets
+fi
 echo "Loading ${GITLAB_RUNTIME_DIR}/env-defaults"
 source ${GITLAB_RUNTIME_DIR}/env-defaults
 
@@ -44,8 +46,8 @@ vercmp() {
 
 ## Execute a command as GITLAB_USER
 exec_as_git() {
-  if [[ $(whoami) == ${GITLAB_USER} ]]; then
-    $@
+  if [[ $(whoami) == "${GITLAB_USER}" ]]; then
+    "$@"
   else
     sudo -HEu ${GITLAB_USER} "$@"
   fi
@@ -80,22 +82,24 @@ update_template() {
 
   [[ ! -f ${FILE} ]] && return 1
 
-  local VARIABLES=($@)
-  local USR=$(stat -c %U ${FILE})
-  local tmp_file=$(mktemp)
+  local VARIABLES=("$@")
+  local USR tmp_file
+  USR=$(stat -c %U "$FILE")
+  tmp_file=$(mktemp)
   cp -a "${FILE}" ${tmp_file}
 
   local variable
-  for variable in ${VARIABLES[@]}; do
+  for variable in "${VARIABLES[@]}"; do
     # Keep the compatibilty: {{VAR}} => ${VAR}
-    sed -ri "s/[{]{2}$variable[}]{2}/\${$variable}/g" ${tmp_file}
+    sed -ri "s/[{]{2}${variable}[}]{2}/\${$variable}/g" ${tmp_file}
   done
 
   # Replace placeholders
   (
-    export ${VARIABLES[@]}
-    local IFS=":"; sudo -HEu ${USR} envsubst "${VARIABLES[*]/#/$}" < ${tmp_file} > ${FILE}
-  )
+    export "${VARIABLES[@]}"
+    local IFS=":"
+    sudo -HEu "$USR" envsubst "${VARIABLES[*]/#/$}"
+  ) < "$tmp_file" > "$FILE"
   rm -f ${tmp_file}
 }
 
@@ -916,13 +920,34 @@ gitlab_configure_oauth() {
     OAUTH_ALLOW_BYPASS_TWO_FACTOR
 
   case ${OAUTH_AUTO_SIGN_IN_WITH_PROVIDER} in
-    cas3|google_oauth2|facebook|twitter|github|gitlab|bitbucket|saml|crowd|azure_oauth2|azure_activedirectory_v2|oauth2_generic|$OAUTH2_GENERIC_NAME|oidc|jwt)
+    cas3|google_oauth2|facebook|twitter|github|gitlab|bitbucket|saml|crowd|azure_oauth2|azure_activedirectory_v2|oauth2_generic|"$OAUTH2_GENERIC_NAME"|oidc|jwt)
       update_template ${GITLAB_CONFIG} OAUTH_AUTO_SIGN_IN_WITH_PROVIDER
       ;;
     *)
       exec_as_git sed -i "/{{OAUTH_AUTO_SIGN_IN_WITH_PROVIDER}}/d" ${GITLAB_CONFIG}
       ;;
   esac
+}
+
+# Gitaly starts before Rails runs Gitlab::Shell.ensure_secret_token!.
+gitlab_prepare_shell_secret() {
+  local shell_secret="${GITLAB_INSTALL_DIR}/.gitlab_shell_secret"
+  local shell_link="${GITLAB_SHELL_INSTALL_DIR}/.gitlab_shell_secret"
+  if [[ ! -f "$shell_secret" ]]; then
+    exec_as_git openssl rand -hex -out "$shell_secret" 16
+    chmod 600 "$shell_secret"
+  fi
+  if [[ ! -s "$shell_secret" ]]; then
+    echo "Empty GitLab Shell secret. Check the configured secret before starting." >&2
+    return 1
+  fi
+  if [[ ! -e "$shell_link" ]]; then
+    if [[ -L "$shell_link" ]]; then
+      echo "Broken GitLab Shell secret link. Check the configured target before starting." >&2
+      return 1
+    fi
+    exec_as_git ln -s "$shell_secret" "$shell_link"
+  fi
 }
 
 gitlab_configure_secrets() {
@@ -957,11 +982,7 @@ gitlab_configure_secrets() {
   GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY \
   GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
 
-  local shell_secret="${GITLAB_INSTALL_DIR}/.gitlab_shell_secret"
-  if [[ ! -f "${shell_secret}" ]]; then
-    exec_as_git openssl rand -hex -out "${shell_secret}" 16
-    chmod 600 "${shell_secret}"
-  fi
+  gitlab_prepare_shell_secret
 
   local workhorse_secret="${GITLAB_INSTALL_DIR}/.gitlab_workhorse_secret"
   if [[ ! -f "${workhorse_secret}" ]]; then
@@ -1051,7 +1072,7 @@ gitlab_configure_backups_aws() {
     fi
 
     if [[ ! -z ${AWS_BACKUP_ENDPOINT} ]]; then
-      AWS_BACKUP_PATH_STYLE="true"
+      export AWS_BACKUP_PATH_STYLE=true
     fi
 
     if [[ -z ${AWS_BACKUP_ACCESS_KEY_ID} || -z ${AWS_BACKUP_SECRET_ACCESS_KEY} || -z ${AWS_BACKUP_BUCKET} ]]; then
@@ -1627,7 +1648,8 @@ nginx_configure_gitlab() {
 nginx_configure_gitlab_ci() {
   if [[ -n $GITLAB_CI_HOST ]]; then
     echo "Configuring nginx::gitlab_ci..."
-    DNS_RESOLVERS=$(cat /etc/resolv.conf  | grep '^\s*nameserver' | awk '{print $2}' ORS=' ')
+    local -x DNS_RESOLVERS
+    DNS_RESOLVERS=$(awk '$1 == "nameserver" {print $2}' ORS=' ' /etc/resolv.conf)
     update_template ${GITLAB_CI_NGINX_CONFIG} \
       GITLAB_LOG_DIR \
       GITLAB_HOST \
@@ -1652,7 +1674,9 @@ nginx_configure_gitlab_registry() {
 }
 
 nginx_configure_pages(){
-  local GITLAB_PAGES_DOMAIN=$(echo $GITLAB_PAGES_DOMAIN | sed 's/\./\\\\./g')
+  local escaped_domain
+  escaped_domain=$(printf '%s' "$GITLAB_PAGES_DOMAIN" | sed 's/\./\\\\./g')
+  local GITLAB_PAGES_DOMAIN="$escaped_domain"
   if [[ ${GITLAB_PAGES_ENABLED} == true ]]; then
     echo "Configuring nginx::gitlab-pages..."
     if [[ ${GITLAB_PAGES_NGINX_PROXY} == true ]]; then
@@ -1693,7 +1717,7 @@ map_uidgid() {
   USERMAP_ORIG_GID=$(id -g ${GITLAB_USER})
   USERMAP_GID=${USERMAP_GID:-${USERMAP_UID:-$USERMAP_ORIG_GID}}
   USERMAP_UID=${USERMAP_UID:-$USERMAP_ORIG_UID}
-  if [[ ${USERMAP_UID} != ${USERMAP_ORIG_UID} ]] || [[ ${USERMAP_GID} != ${USERMAP_ORIG_GID} ]]; then
+  if [[ ${USERMAP_UID} != "${USERMAP_ORIG_UID}" ]] || [[ ${USERMAP_GID} != "${USERMAP_ORIG_GID}" ]]; then
     echo "Mapping UID and GID for ${GITLAB_USER}:${GITLAB_USER} to $USERMAP_UID:$USERMAP_GID"
     groupmod -o -g ${USERMAP_GID} ${GITLAB_USER}
     sed -i -e "s|:${USERMAP_ORIG_UID}:${USERMAP_GID}:|:${USERMAP_UID}:${USERMAP_GID}:|" /etc/passwd
@@ -2291,7 +2315,7 @@ migrate_database() {
   # migrate database if the gitlab version has changed.
   CACHE_VERSION=
   [[ -f ${GITLAB_TEMP_DIR}/VERSION ]] && CACHE_VERSION=$(cat ${GITLAB_TEMP_DIR}/VERSION)
-  if [[ ${GITLAB_VERSION} != ${CACHE_VERSION} ]]; then
+  if [[ ${GITLAB_VERSION} != "${CACHE_VERSION}" ]]; then
     ## version check, only upgrades are allowed
     if [[ -n ${CACHE_VERSION} && $(vercmp ${GITLAB_VERSION} ${CACHE_VERSION}) -lt 0 ]]; then
       echo
@@ -2325,7 +2349,7 @@ migrate_database() {
 
   # clear cache if relative_url has changed.
   [[ -f ${GITLAB_TEMP_DIR}/GITLAB_RELATIVE_URL_ROOT ]] && CACHE_GITLAB_RELATIVE_URL_ROOT=$(cat ${GITLAB_TEMP_DIR}/GITLAB_RELATIVE_URL_ROOT)
-  if [[ ! -f ${GITLAB_TEMP_DIR}/GITLAB_RELATIVE_URL_ROOT || ${GITLAB_RELATIVE_URL_ROOT} != ${CACHE_GITLAB_RELATIVE_URL_ROOT} ]]; then
+  if [[ ! -f ${GITLAB_TEMP_DIR}/GITLAB_RELATIVE_URL_ROOT || ${GITLAB_RELATIVE_URL_ROOT} != "${CACHE_GITLAB_RELATIVE_URL_ROOT}" ]]; then
     echo "Clearing cache..."
     exec_as_git bundle exec rake cache:clear >/dev/null 2>&1
     echo "${GITLAB_RELATIVE_URL_ROOT}" > ${GITLAB_TEMP_DIR}/GITLAB_RELATIVE_URL_ROOT
@@ -2349,7 +2373,7 @@ execute_raketask() {
     supervisorctl stop gitlab_extensions:*
     supervisorctl stop gitlab:*
     interactive=true
-    for arg in $@
+    for arg in "$@"
     do
       if [[ $arg == BACKUP=* ]]; then
         interactive=false
@@ -2359,14 +2383,17 @@ execute_raketask() {
 
     # user needs to select the backup to restore
     if [[ $interactive == true ]]; then
-      nBackups=$(ls ${GITLAB_BACKUP_DIR}/*_gitlab_backup.tar | wc -l)
-      if [[ $nBackups -eq 0 ]]; then
+      local -a backup_files
+      mapfile -d '' -t backup_files < <(
+        find -H "$GITLAB_BACKUP_DIR" -maxdepth 1 -name '*_gitlab_backup.tar' -printf '%f\0' | sort -zr
+      )
+      if (( ${#backup_files[@]} == 0 )); then
         echo "No backup present. Cannot continue restore process.".
         return 1
       fi
 
       echo
-      for b in $(ls ${GITLAB_BACKUP_DIR} | grep _gitlab_backup | sort -r)
+      for b in "${backup_files[@]}"
       do
         echo "‣ $b (created at $(date --date="@${b%%_*_gitlab_backup.tar}" +'%d %b, %G - %H:%M:%S %Z'))"
       done
@@ -2391,7 +2418,7 @@ execute_raketask() {
     sanitize_datadir
   fi
   echo "Running raketask ${1}..."
-  exec_as_git bundle exec rake $@ ${BACKUP:+BACKUP=$BACKUP}
+  exec_as_git bundle exec rake "$@" ${BACKUP:+"BACKUP=$BACKUP"}
 }
 
 generate_registry_certificates() {

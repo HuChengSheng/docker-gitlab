@@ -2786,3 +2786,7 @@ docker inspect --format "{{json .State.Health }}" $(docker-compose ps -q gitlab)
 - <https://github.com/gitlabhq/gitlab-recipes/blob/master/web-server/nginx/gitlab-ssl>
 - <https://github.com/jpetazzo/nsenter>
 - <https://jpetazzo.github.io/2014/03/23/lxc-attach-nsinit-nsenter-docker-0-9/>
+
+### Gitaly fails on a new installation
+
+Before Gitaly starts, the entrypoint creates a missing GitLab Shell link to the Rails secret. Existing files are preserved. If startup reports a broken link or an empty secret, check the mounts, the link target and read access for the GitLab user. Restore the matching secret from your backup. Do not delete or regenerate production secrets to bypass this check.

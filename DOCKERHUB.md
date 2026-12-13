@@ -27,3 +27,7 @@ When upgrading an existing installation, retain its encryption keys and storage 
 ## Local build troubleshooting
 
 If unpacking CE exhausts the Docker host, check the storage driver and available inodes. Use the [single-platform OCI build instructions](https://github.com/HuChengSheng/docker-gitlab/blob/19.6/README.md#building-with-limited-disk-space) and `scripts/build-oci.sh` on an isolated overlay worker. Test restoration on a separate volume before upgrading.
+
+### Gitaly fails on a new installation
+
+Before Gitaly starts, the entrypoint creates a missing GitLab Shell link to the Rails secret. Existing files are preserved. If startup reports a broken link or an empty secret, check the mounts, the link target and read access for the GitLab user. Restore the matching secret from your backup. Do not delete or regenerate production secrets to bypass this check.

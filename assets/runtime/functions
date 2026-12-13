@@ -929,6 +929,27 @@ gitlab_configure_oauth() {
   esac
 }
 
+# Gitaly starts before Rails runs Gitlab::Shell.ensure_secret_token!.
+gitlab_prepare_shell_secret() {
+  local shell_secret="${GITLAB_INSTALL_DIR}/.gitlab_shell_secret"
+  local shell_link="${GITLAB_SHELL_INSTALL_DIR}/.gitlab_shell_secret"
+  if [[ ! -f "$shell_secret" ]]; then
+    exec_as_git openssl rand -hex -out "$shell_secret" 16
+    chmod 600 "$shell_secret"
+  fi
+  if [[ ! -s "$shell_secret" ]]; then
+    echo "Empty GitLab Shell secret. Check the configured secret before starting." >&2
+    return 1
+  fi
+  if [[ ! -e "$shell_link" ]]; then
+    if [[ -L "$shell_link" ]]; then
+      echo "Broken GitLab Shell secret link. Check the configured target before starting." >&2
+      return 1
+    fi
+    exec_as_git ln -s "$shell_secret" "$shell_link"
+  fi
+}
+
 gitlab_configure_secrets() {
   echo "Configuring gitlab::secrets..."
   if [[ -z $GITLAB_SECRETS_DB_KEY_BASE ]]; then
@@ -961,11 +982,7 @@ gitlab_configure_secrets() {
   GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY \
   GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
 
-  local shell_secret="${GITLAB_INSTALL_DIR}/.gitlab_shell_secret"
-  if [[ ! -f "${shell_secret}" ]]; then
-    exec_as_git openssl rand -hex -out "${shell_secret}" 16
-    chmod 600 "${shell_secret}"
-  fi
+  gitlab_prepare_shell_secret
 
   local workhorse_secret="${GITLAB_INSTALL_DIR}/.gitlab_workhorse_secret"
   if [[ ! -f "${workhorse_secret}" ]]; then

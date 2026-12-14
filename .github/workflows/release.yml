@@ -6,16 +6,6 @@ on:
       version:
         required: true
         type: string
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Published GitLab CE patch version on Docker Hub
-        required: true
-        type: string
-      source_commit:
-        description: Full source commit used to build that image
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -26,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ inputs.version }}
-      SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
+      SOURCE_COMMIT: ${{ github.sha }}
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -55,22 +45,14 @@ jobs:
           skopeo inspect --raw "$dst" > destination.json
           cmp source.json destination.json
           echo "DIGEST=$digest" >> "$GITHUB_ENV"
-      - name: Create version tag and release notes
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish English release notes for the verified tag
         run: |
-          cat > notes.md <<EOF
-          GitLab Community Edition \`$VERSION\`，支持 \`linux/amd64\` 和 \`linux/arm64\`。镜像沿用 sameersbn 的环境变量、\`app:start\` 入口和 \`/home/git/data\` 数据卷。
-
-          \`\`\`sh
-          docker pull huchengsheng/gitlab:$VERSION
-          docker pull ghcr.io/huchengsheng/gitlab:$VERSION
-          \`\`\`
-
-          两个仓库的多架构镜像摘要均为 \`$DIGEST\`。从源码构建此版本时，传入 \`--build-arg VERSION=$VERSION\`。
-
-          从 19.4 升级到 19.6 时，先升级到 19.5 的最新补丁，并等待后台迁移完成。[GitLab 升级路径](https://docs.gitlab.com/update/upgrade_paths/) · [镜像使用说明](https://github.com/$GH_REPO/blob/$SOURCE_COMMIT/DOCKERHUB.md)
-          EOF
+          bash scripts/release-notes.sh "$VERSION" "$DIGEST" > notes.md
           if gh release view "$VERSION" >/dev/null 2>&1; then
-            gh release edit "$VERSION" --notes-file notes.md
+            gh release view "$VERSION" --json body --jq .body | grep -Fq "$DIGEST"
           else
             gh release create "$VERSION" --verify-tag --title "GitLab CE $VERSION" --notes-file notes.md
           fi

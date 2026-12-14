@@ -1,11 +1,14 @@
-name: Validate GitLab image
+name: Build and validate GitLab release images
 
 on:
-  pull_request:
-    branches:
-      - master
-      - '19.*'
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: true
 
 permissions:
   contents: read
@@ -19,37 +22,48 @@ jobs:
           - {runner: ubuntu-24.04, arch: amd64}
           - {runner: ubuntu-24.04-arm, arch: arm64}
     runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ inputs.version }}
+      IMAGE: huchengsheng/gitlab
     steps:
       - uses: actions/checkout@v4
-
-      - name: Validate branch and VERSION
-        env:
-          BASE_REF: ${{ github.base_ref }}
+      - name: Check the tag against the checked-out version
         run: |
-          version="$(tr -d '\r\n' < VERSION)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ "$BASE_REF" =~ ^[0-9]+\.[0-9]+$ && "${version%.*}" != "$BASE_REF" ]]; then
-            echo "::error::VERSION $version does not belong to maintenance branch $BASE_REF"
-            exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-
-      - name: Build image
+          test "$GITHUB_REF" = "refs/tags/$VERSION"
+          test "$(cat VERSION)" = "$VERSION"
+      - name: Build for the native platform
         run: docker build --build-arg VERSION="$VERSION" -t gitlab-test .
-
-      - name: Verify embedded version
-        run: test "$(docker run --rm --entrypoint cat gitlab-test /home/git/gitlab/VERSION)" = "$VERSION"
-
-      - name: Start application and wait for readiness
+      - name: Check version and application startup
         run: |
-          docker tag gitlab-test huchengsheng/gitlab:ci
+          test "$(docker run --rm --entrypoint cat gitlab-test /home/git/gitlab/VERSION)" = "$VERSION"
+          docker tag gitlab-test "$IMAGE:ci"
           export GITLAB_IMAGE_VERSION=ci
           docker compose up -d
-          if ! timeout 18m bash -ec 'until docker compose exec -T gitlab curl -fsS --max-time 5 "http://127.0.0.1/-/readiness?all=1"; do
+          if ! timeout 18m bash -e <<'WAIT_FOR_GITLAB'
+          until docker compose exec -T gitlab curl -fsS --max-time 5 "http://127.0.0.1/-/readiness?all=1" </dev/null; do
             test "$(docker inspect -f "{{.RestartCount}}" "$(docker compose ps -q gitlab)")" -lt 2
             sleep 10
-          done'; then
+          done
+          WAIT_FOR_GITLAB
+          then
             docker compose logs --tail 100
+            docker compose exec -T gitlab sh -c 'tail -n 35 /var/log/gitlab/supervisor/*.log /home/git/gitlab/log/production.log' || true
             exit 1
           fi
           curl --fail --silent --show-error http://localhost:10080/users/sign_in --output /dev/null
+      - uses: docker/login-action@v4
+        with:
+          username: huchengsheng
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Stage the native image by digest
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          ref="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ARCH"
+          docker tag gitlab-test "$ref"
+          docker push "$ref"
+          docker image inspect "$ref" --format '{{index .RepoDigests 0}}' > "digest-$ARCH"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digest-${{ matrix.arch }}

@@ -6,16 +6,6 @@ on:
       version:
         required: true
         type: string
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Published GitLab CE patch version on Docker Hub
-        required: true
-        type: string
-      source_commit:
-        description: Full source commit used to build that image
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -26,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ inputs.version }}
-      SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
+      SOURCE_COMMIT: ${{ github.sha }}
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
     steps:

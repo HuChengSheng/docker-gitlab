@@ -180,7 +180,7 @@ For example, the service for `redis` uses a volume, you can check it on the `doc
 
 ```yaml
     volumes:
-    - redis-data:/var/lib/redis:Z
+    - redis-data:/data:Z
 ```
 
 To make sure `redis` is always deployed to the same node that contains the same volume `redis-data`, we have a constraint:

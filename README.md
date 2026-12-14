@@ -1,5 +1,11 @@
 # GitLab Community Edition for AMD64 and ARM64
 
+[README](README.md) | [中文文档](README_zh.md)
+
+[Release 19.5.10](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.10) · [Release checklist](maintenance/RELEASE.md)
+
+The published `19.5.10` image predates the first-boot Shell secret handling and safer backup and Compose settings in [PR #3](https://github.com/HuChengSheng/docker-gitlab/pull/3). These changes are on the [19.5 branch](https://github.com/HuChengSheng/docker-gitlab/tree/19.5) for a subsequent verified patch.
+
 Run GitLab CE on an x86-64 or ARM64 Linux host with the same Docker image tag. This fork of `sameersbn/docker-gitlab` keeps the `/home/git/data` volume, environment variables and `app:start` entrypoint. PostgreSQL and Redis run as separate services. [Docker Hub](https://hub.docker.com/r/huchengsheng/gitlab) · [Quick start](#quick-start)
 
 ```sh

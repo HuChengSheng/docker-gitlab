@@ -25,6 +25,7 @@ jobs:
           test "$(sed -n 's/^ARG VERSION=//p' Dockerfile)" = "$VERSION"
           git fetch --no-tags origin "refs/heads/${VERSION%.*}"
           git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
+          bash scripts/check-release.sh "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "minor=${VERSION%.*}" >> "$GITHUB_OUTPUT"
 

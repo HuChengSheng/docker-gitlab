@@ -30,7 +30,13 @@ ready 200
 container=$("${compose[@]}" ps -q gitlab)
 before=$(docker inspect -f '{{.State.StartedAt}}' "$container")
 "${compose[@]}" exec -T redis-primary redis-admin set sentinel-test persisted
-"${compose[@]}" exec -T redis-primary redis-admin wait 2 5000
+for replica in redis-replica-1 redis-replica-2; do
+    for _ in {1..30}; do
+        if [[ $("${compose[@]}" exec -T "$replica" redis-admin get sentinel-test) == persisted ]]; then break; fi
+        sleep 1
+    done
+    [[ $("${compose[@]}" exec -T "$replica" redis-admin get sentinel-test) == persisted ]]
+done
 "${compose[@]}" stop redis-primary
 for _ in {1..60}; do
     primary=$("${compose[@]}" exec -T sentinel-1 redis-admin --raw sentinel get-master-addr-by-name gitlabtest | head -1)

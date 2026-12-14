@@ -1,9 +1,9 @@
 name: GitLab Redis Sentinel integration
 on:
-  push:
-    branches: ['feature/redis-sentinel']
   pull_request:
     paths:
+      - .github/workflows/redis-sentinel.yml
+      - assets/runtime/functions
       - assets/runtime/scripts/redis_config.py
       - docker-compose.redis-sentinel.yml
       - scripts/test-redis-sentinel.sh
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: HuChengSheng/docker-redis
-          ref: 7bdf38934a00b8f9c107b1fba654467216672bc4
+          ref: 0bca0ed40fbe8f9f76523f5d961f29bf737105c2
           path: docker-redis
           persist-credentials: false
       - name: Probe GitLab before and after automatic promotion

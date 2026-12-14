@@ -39,10 +39,13 @@ jobs:
           docker tag gitlab-test "$IMAGE:ci"
           export GITLAB_IMAGE_VERSION=ci
           docker compose up -d
-          if ! timeout 18m bash -ec 'until docker compose exec -T gitlab curl -fsS --max-time 5 "http://127.0.0.1/-/readiness?all=1"; do
+          if ! timeout 18m bash -e <<'WAIT_FOR_GITLAB'
+          until docker compose exec -T gitlab curl -fsS --max-time 5 "http://127.0.0.1/-/readiness?all=1" </dev/null; do
             test "$(docker inspect -f "{{.RestartCount}}" "$(docker compose ps -q gitlab)")" -lt 2
             sleep 10
-          done'; then
+          done
+          WAIT_FOR_GITLAB
+          then
             docker compose logs --tail 100
             docker compose exec -T gitlab sh -c 'tail -n 35 /var/log/gitlab/supervisor/*.log /home/git/gitlab/log/production.log' || true
             exit 1

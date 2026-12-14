@@ -1,0 +1,26 @@
+# Apply after docker-compose.yml and ../docker-redis/docker-compose.sentinel.yml.
+services:
+  redis:
+    profiles: [standalone-only]
+  redis-primary:
+    build:
+      context: ../docker-redis
+  gitlab:
+    image: local/gitlab-sentinel:19.6.3
+    pull_policy: build
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM huchengsheng/gitlab:19.6.3@sha256:c49ef8eb2a75ec7371e2396c01e44312aef6718530234fbeb94d2cb93e0c0353
+        COPY --chmod=644 assets/runtime/functions /etc/docker-gitlab/runtime/functions
+        COPY --chmod=644 assets/runtime/scripts/redis_config.py /etc/docker-gitlab/runtime/scripts/redis_config.py
+    # The application probes the elected primary. No fixed Redis node is required.
+    depends_on: !override
+      postgresql:
+        condition: service_healthy
+    environment:
+      REDIS_SENTINEL_ENABLED: "true"
+      REDIS_SENTINEL_MASTER_NAME: "${REDIS_SENTINEL_MASTER_NAME:-mymaster}"
+      REDIS_SENTINEL_HOSTS: sentinel-1:26379,sentinel-2:26379,sentinel-3:26379
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      REDIS_PASSWORD_FILE: "${REDIS_PASSWORD_FILE:-}"

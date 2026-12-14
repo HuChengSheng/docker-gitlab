@@ -348,6 +348,29 @@ docker run --name gitlab -d --link gitlab-postgresql:postgresql \
 
 ### Redis
 
+#### Redis Sentinel
+
+**全新部署**请使用 Docker Compose 2.30 或更高版本，将 [docker-redis](https://github.com/HuChengSheng/docker-redis) 放在本目录旁，先配置 GitLab 密钥和数据库凭据，再用新的项目名启动。该示例创建新的 Redis 卷，不会自动导入单机数据。已有数据请单独备份和迁移。
+
+```sh
+git clone --branch 7.4 https://github.com/HuChengSheng/docker-redis.git ../docker-redis
+docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f docker-compose.redis-sentinel.yml up -d --build
+```
+
+覆盖文件在锁定的 GitLab 19.6.3 镜像上加入本仓库的 Redis 启动脚本，构建本地 GitLab 镜像。后续命令请继续使用这三个文件。三个哨兵监控一主两从。启动时会向哨兵查询当前主节点并检查角色。Rails、Sidekiq 和 Action Cable 都会获得哨兵配置，可在主节点切换后重新连接。请使用可信内网。单台 Docker 主机宕机时，这套部署也会中断。GitLab 不支持 Redis Cluster。
+
+如使用外部哨兵组，请在包含新版启动脚本的 GitLab 服务上配置以下变量。
+
+```yaml
+environment:
+  REDIS_SENTINEL_ENABLED: "true"
+  REDIS_SENTINEL_MASTER_NAME: mymaster
+  REDIS_SENTINEL_HOSTS: sentinel-1:26379,sentinel-2:26379,sentinel-3:26379
+  REDIS_DB_NUMBER: "0"
+```
+
+直连或哨兵模式都可设置 `REDIS_PASSWORD`，也可挂载密码文件并设置 `REDIS_PASSWORD_FILE`。哨兵认证默认沿用此密码。若凭据不同，可设置 `REDIS_SENTINEL_PASSWORD` 或 `REDIS_SENTINEL_PASSWORD_FILE`。同一密码的两种形式不能同时设置。在 Compose 示例中，在项目私有的 `.env` 中配置 `REDIS_PASSWORD` 即可供各服务使用。使用文件时需要分别挂载到各容器。启用认证或哨兵模式时，`resque.yml` 和 `cable.yml` 需保留原有的生产环境 URL 占位符。请保护生成的配置文件。
+
 GitLab 使用 Redis 存储键值数据。可以通过环境变量指定 Redis 服务器的连接信息。
 
 #### 内置 Redis 服务器

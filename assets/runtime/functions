@@ -2071,8 +2071,18 @@ configure_gitlab() {
     GITLAB_ISSUE_CLOSING_PATTERN
 
   gitlab_configure_database
-  gitlab_configure_redis
-  gitlab_configure_actioncable
+  if [[ ${REDIS_SENTINEL_ENABLED:-false} != false || -v REDIS_PASSWORD || -v REDIS_PASSWORD_FILE ]]; then
+    # Export by name to keep credentials out of debug traces and argv.
+    (
+      export REDIS_HOST REDIS_PORT REDIS_DB_NUMBER REDIS_PASSWORD REDIS_PASSWORD_FILE
+      export REDIS_SENTINEL_ENABLED REDIS_SENTINEL_MASTER_NAME REDIS_SENTINEL_HOSTS
+      export REDIS_SENTINEL_PASSWORD REDIS_SENTINEL_PASSWORD_FILE
+      python3 "${GITLAB_RUNTIME_DIR}/scripts/redis_config.py" "${GITLAB_RESQUE_CONFIG}" "${GITLAB_ACTIONCABLE_CONFIG}"
+    )
+  else
+    gitlab_configure_redis
+    gitlab_configure_actioncable
+  fi
   gitlab_configure_secrets
   gitlab_configure_sidekiq
   gitlab_configure_gitaly

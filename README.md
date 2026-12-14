@@ -348,6 +348,29 @@ After migration of the data, verify that other PostgreSQL configuration files in
 
 ### Redis
 
+#### Redis Sentinel
+
+For a **new deployment** with Docker Compose 2.30 or later, check out [docker-redis](https://github.com/HuChengSheng/docker-redis) next to this directory. Configure GitLab secrets and database credentials first. Use a new project name. The example creates new Redis volumes and does not import data from a standalone server. Back up and migrate existing data separately.
+
+```sh
+git clone --branch 7.4 https://github.com/HuChengSheng/docker-redis.git ../docker-redis
+docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f docker-compose.redis-sentinel.yml up -d --build
+```
+
+The overlay builds a local GitLab image from the pinned 19.6.3 release with this checkout's Redis startup code. Keep all three files on subsequent commands. Three Sentinels monitor one primary and two replicas. The startup probe asks Sentinel for the current primary and verifies its role. Rails, Sidekiq and Action Cable receive discovery settings so they can reconnect following promotion. Use a trusted network. A single Docker host cannot survive loss of that host. Redis Cluster is unsupported.
+
+For an external Sentinel group set the following on the GitLab service built with the updated runtime:
+
+```yaml
+environment:
+  REDIS_SENTINEL_ENABLED: "true"
+  REDIS_SENTINEL_MASTER_NAME: mymaster
+  REDIS_SENTINEL_HOSTS: sentinel-1:26379,sentinel-2:26379,sentinel-3:26379
+  REDIS_DB_NUMBER: "0"
+```
+
+For direct connections or Sentinel, set `REDIS_PASSWORD` or mount the password and set `REDIS_PASSWORD_FILE`. The discovery password defaults to that password. To use separate credentials, set `REDIS_SENTINEL_PASSWORD` or `REDIS_SENTINEL_PASSWORD_FILE`. Never set both forms. For the Compose example, setting `REDIS_PASSWORD` in the project's private `.env` configures all services. Secrets must be mounted separately in each container if using files. The authenticated and Sentinel modes require the original production URL placeholder in both `resque.yml` and `cable.yml`. Keep generated files private.
+
 GitLab uses the redis server for its key-value data store. The redis server connection details can be specified using environment variables.
 
 #### Internal Redis Server

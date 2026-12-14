@@ -36,7 +36,7 @@ Edit `docker-compose.yml` before starting it. Keep the configured file private. 
 | `DB_PASS` | Use the same strong password under both `postgresql` and `gitlab`. |
 | `GITLAB_ROOT_PASSWORD` | Set the initial password for `root`. Changing this variable later does not reset the account. |
 | `GITLAB_SECRETS_DB_KEY_BASE`, `GITLAB_SECRETS_SECRET_KEY_BASE`, `GITLAB_SECRETS_OTP_KEY_BASE` | Replace each placeholder with its own 64-character value. Keep a protected copy for recovery. |
-| `GITLAB_SECRETS_ENCRYPTED_SETTINGS_KEY_BASE` | Add this variable to the GitLab environment with another 64-character value. |
+| `GITLAB_SECRETS_ENCRYPTED_SETTINGS_KEY_BASE` | Replace the placeholder with another 64-character value. |
 | `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY` | Preserve the bracketed syntax `["value"]` and replace each value with a separate 32-character key. |
 | `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` | Use another 32-character value. |
 | `GITLAB_HOST`, `GITLAB_PORT`, `GITLAB_SSH_PORT` | For local access, keep `localhost`, `10080` and `10022`. For remote clients, use the public hostname and reachable ports so clone URLs work. |
@@ -64,12 +64,12 @@ docker compose exec -T gitlab curl -fsS "http://127.0.0.1/-/readiness?all=1"
 | Component | Persistent location | Operational detail |
 | --- | --- | --- |
 | GitLab | `/home/git/data` | Keep repositories, uploads, artifacts and local backups on this volume. Mount `/var/log/gitlab` separately to retain logs across container replacement. |
-| PostgreSQL | `/var/lib/postgresql` in the companion image | The example uses `postgresql:5432`, database `gitlabhq_production`, role `gitlab` and extensions `pg_trgm` and `btree_gist`. |
+| PostgreSQL | `/var/lib/postgresql` in the companion image | The example uses `postgresql:5432`, database `gitlabhq_production`, role `gitlab` and extensions `pg_trgm`, `btree_gist` and `amcheck` alongside the default `plpgsql`. |
 | Redis | `/data` in the Redis container | The example connects to `redis:6379`. Keep the internal service private and use `noeviction` for Sidekiq queues. |
 
-For an external database, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS`. Grant the application role permission to create objects in the target schema. GitLab 19 supports PostgreSQL 17 and 18. The supplied Compose file uses [PostgreSQL 18.7](https://hub.docker.com/r/huchengsheng/postgresql).
+For an external database, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS`. Grant the application role permission to create objects in the target schema. GitLab 19 supports PostgreSQL 17 and 18. The image includes `postgresql-client-17` and `postgresql-client-18` and selects the matching client at startup. The supplied Compose file uses [PostgreSQL 18.7](https://hub.docker.com/r/huchengsheng/postgresql).
 
-For a standalone Redis instance, set `REDIS_HOST` and `REDIS_PORT`. The base Compose file uses `redis:7`. The [companion Redis guide](https://github.com/HuChengSheng/docker-redis#use-with-gitlab) shows how to use a pinned Redis image. GitLab does not support Redis Cluster.
+For a standalone Redis instance, set `REDIS_HOST` and `REDIS_PORT`. The base Compose file waits for `huchengsheng/redis:7.4.12` to become healthy. The [companion Redis guide](https://github.com/HuChengSheng/docker-redis#use-with-gitlab) covers persistence and migration. GitLab does not support Redis Cluster.
 
 **Sentinel deployments** require the newer startup code in the repository. The three patch images listed above predate that change. Follow the [Sentinel build and deployment guide](https://github.com/HuChengSheng/docker-gitlab/blob/master/README.md#redis-sentinel) to build from the updated checkout. Its example creates separate Redis volumes. Plan data migration before switching an existing instance.
 

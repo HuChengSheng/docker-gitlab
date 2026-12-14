@@ -2517,13 +2517,13 @@ When using `docker-compose` you may use the following command to execute the bac
 
 ```bash
 docker-compose rm -sf gitlab
-docker-compose run --rm gitlab app:rake gitlab:backup:create
+docker compose run --rm gitlab app:rake gitlab:backup:create
 ```
 
 Afterwards you can bring your Instance back with the following command:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ### Restoring Backups
@@ -2563,8 +2563,8 @@ docker run --name gitlab -it --rm [OPTIONS] \
 When using `docker-compose` you may use the following command to execute the restore.
 
 ```bash
-docker-compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
-docker-compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
+docker compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
+docker compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
 ```
 
 ### Host Key Backups (ssh)
@@ -2636,12 +2636,12 @@ To use the `app:rake` command with `docker-compose` use the following command.
 
 ```bash
 ## For stopped instances
-docker-compose run --rm gitlab app:rake gitlab:env:info
-docker-compose run --rm gitlab app:rake gitlab:import:repos
+docker compose run --rm gitlab app:rake gitlab:env:info
+docker compose run --rm gitlab app:rake gitlab:import:repos
 
 ## For running instances
-docker-compose exec --user git gitlab bundle exec rake gitlab:env:info RAILS_ENV=production
-docker-compose exec gitlab sudo -HEu git bundle exec rake gitlab:import:repos RAILS_ENV=production
+docker compose exec --user git gitlab bundle exec rake gitlab:env:info RAILS_ENV=production
+docker compose exec gitlab sudo -HEu git bundle exec rake gitlab:import:repos RAILS_ENV=production
 ```
 
 ### Import Repositories

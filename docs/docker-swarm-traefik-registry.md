@@ -86,7 +86,7 @@ If you get connected to the remote server normally, everything is working correc
 * Download the Docker Compose stack file:
 
 ```bash
-curl -L https://raw.githubusercontent.com/sameersbn/docker-gitlab/master/docker-compose.swarm.yml -o docker-compose.swarm.yml
+curl -L https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/master/docker-compose.swarm.yml -o docker-compose.swarm.yml
 ```
 
 ## Set environment variables
@@ -98,6 +98,8 @@ For example:
 ```bash
 export GITLAB_HOST=gitlab.example.com
 export REGISTRY_HOST=registry.example.com
+# For a new volume only
+export GITLAB_POSTGRESQL_IMAGE=huchengsheng/postgresql:18.7
 ```
 
 You will use the domain for `GITLAB_HOST` to access GitLab in your browser and to commit and push with Git.
@@ -116,9 +118,9 @@ They are used inside of the stacks and are also used to configure the domains fo
 
 There are many additional environment variables with different configurations.
 
-Read the [main README](https://github.com/sameersbn/docker-gitlab) for all the options.
+Read the [main README](https://github.com/HuChengSheng/docker-gitlab) for all the options.
 
-For Registry specific options and details, check the main [GitLab Registry documentation in this repo](https://github.com/sameersbn/docker-gitlab/blob/master/docs/container_registry.md).
+For Registry specific options and details, check the main [GitLab Registry documentation in this repo](container_registry.md).
 
 You can configure them by editing de file `docker-compose.swarm.yml`.
 
@@ -251,13 +253,22 @@ docker node update --label-add gitlab.postgresql-data=true $NODE_ID
 
 ## Deploy the stack
 
-Now, having the labels set in the Docker nodes, and the environment variables exported, you can deploy your stack:
+Select a PostgreSQL 17 or 18 image compatible with the data volume. [Review the migration guide](../README.md#upgrading-postgresql) before changing any existing cluster. Check the old Redis container for an anonymous volume at `/data` before replacing it.
+
+For a fresh stack, set `replicas: 0` under the GitLab service's existing `deploy` section for the first deployment. Swarm does not run Compose startup hooks. Deploy the stack, then run the following command on the PostgreSQL node after initialization. Adjust the database and role if you changed them.
+
+```bash
+db=$(docker ps -q --filter label=com.docker.swarm.service.name=gitlab_postgresql)
+docker exec "$db" psql -U postgres -d gitlabhq_production -v ON_ERROR_STOP=1 -c 'GRANT CREATE ON SCHEMA public TO gitlab'
+```
+
+Restore the desired replica count and deploy again from the manager. Use the same command for both deployments.
 
 ```bash
 docker stack deploy --compose-file docker-compose.swarm.yml gitlab
 ```
 
-**Note**: the environment variables `GITLAB_HOST` and `REGISTRY_HOST` have to be available every time to deploy the stack. But the node labels can be set only once, the first time you deploy.
+**Note**: the environment variables `GITLAB_HOST`, `REGISTRY_HOST` and `GITLAB_POSTGRESQL_IMAGE` have to be available every time to deploy the stack. But the node labels can be set only once, the first time you deploy.
 
 You can check the status of the deployment with:
 

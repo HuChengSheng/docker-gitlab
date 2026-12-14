@@ -1,19 +1,103 @@
-# GitLab Community Edition
+# GitLab Community Edition for AMD64 and ARM64
 
-This image packages GitLab CE for Linux on AMD64 and ARM64. It uses the sameersbn data layout, environment variables and `app:start` entrypoint. Mount the GitLab data volume at `/home/git/data` and logs at `/var/log/gitlab`. Use [Docker Compose](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) 2.30 or later with [PostgreSQL 18.7](https://hub.docker.com/r/huchengsheng/postgresql) and [Redis 7.4.12](https://hub.docker.com/r/huchengsheng/redis). The services use `postgresql:5432` and `redis:6379` on the private network. Preserve `/var/lib/postgresql` and `/data`. GitLab 19.x includes PostgreSQL clients 17 and 18. Enable `pg_trgm`, `btree_gist` and `amcheck`, verify `plpgsql` and grant the GitLab role CREATE on the public schema. Back up both services and test migrations on copies before changing images. Do not downgrade Redis data or switch PostgreSQL majors in place.
+[Source code](https://github.com/HuChengSheng/docker-gitlab) · [English guide](https://github.com/HuChengSheng/docker-gitlab/blob/master/README.md) · [简体中文](https://github.com/HuChengSheng/docker-gitlab/blob/master/README_zh.md) · [Release notes](https://github.com/HuChengSheng/docker-gitlab/releases)
 
-## Versions and upgrades
+Host Git repositories, review merge requests and run GitLab CI/CD pipelines. This community image packages GitLab CE with Gitaly, Workhorse, Puma, Sidekiq, NGINX and SSH. It uses the sameersbn environment variables and `/home/git/data` layout. PostgreSQL and Redis run as separate services. Register a [GitLab Runner](https://docs.gitlab.com/runner/) to execute CI jobs.
 
-| Release line | December 9, 2026 patch |
+## Choose an image
+
+| Patch tag | Series tag | When to use it |
+| --- | --- | --- |
+| [19.6.3](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.3) | `19.6` | Default in the Compose example |
+| [19.5.10](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.10) | `19.5` | Required upgrade stop between 19.4 and 19.6 |
+| [19.4.12](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.12) | `19.4` | Existing installations on the 19.4 series |
+
+Use a patch tag to reproduce a deployment. Both Linux architectures share one tag. The same release is also available as `ghcr.io/huchengsheng/gitlab:19.6.3`.
+
+## Start a new installation
+
+Use a Linux host with enough memory and disk for GitLab, its database and backups. The supplied stack uses Docker Compose 2.30 or later for the PostgreSQL startup hook. [GitLab requirements](https://docs.gitlab.com/install/requirements/) · [Docker Compose lifecycle hooks](https://docs.docker.com/compose/how-tos/lifecycle/)
+
+### 1. Download the Compose configuration
+
+Run these commands in a new directory. The [Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) starts all three services. The GitLab image alone expects an existing PostgreSQL database and Redis endpoint.
+
+```sh
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/master/docker-compose.yml
+docker compose version
+```
+
+### 2. Set credentials and external addresses
+
+Edit `docker-compose.yml` before starting it. Keep the configured file private. For a fresh installation, generate a different value for every secret. Run `openssl rand -hex 32` for each 64-character value and `openssl rand -hex 16` for each 32-character value. On an existing instance, restore its original secrets.
+
+| Setting | What to enter |
 | --- | --- |
-| 19.4 | `19.4.12` |
-| 19.5 | `19.5.10` |
-| 19.6 | `19.6.3` |
+| `DB_PASS` | Use the same strong password under both `postgresql` and `gitlab`. |
+| `GITLAB_ROOT_PASSWORD` | Set the initial password for `root`. Changing this variable later does not reset the account. |
+| `GITLAB_SECRETS_DB_KEY_BASE`, `GITLAB_SECRETS_SECRET_KEY_BASE`, `GITLAB_SECRETS_OTP_KEY_BASE` | Replace each placeholder with its own 64-character value. Keep a protected copy for recovery. |
+| `GITLAB_SECRETS_ENCRYPTED_SETTINGS_KEY_BASE` | Replace the placeholder with another 64-character value. |
+| `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY` | Preserve the bracketed syntax `["value"]` and replace each value with a separate 32-character key. |
+| `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` | Use another 32-character value. |
+| `GITLAB_HOST`, `GITLAB_PORT`, `GITLAB_SSH_PORT` | For local access, keep `localhost`, `10080` and `10022`. For remote clients, use the public hostname and reachable ports so clone URLs work. |
 
-From 19.4, upgrade to **19.5.10**, wait for all background migrations to finish in **Admin > Monitoring > Background migrations**, then upgrade to **19.6.3**. From 19.5, use the latest 19.5 patch and finish its background migrations before moving to 19.6. Keep a tested backup of the database, GitLab data and encryption secrets. Instances on older versions must also follow their earlier required stops. [GitLab upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
+For a local-only test, bind the published ports to `127.0.0.1:10080:80` and `127.0.0.1:10022:22`. Before exposing the service, configure [HTTPS and reverse proxy settings](https://github.com/HuChengSheng/docker-gitlab/blob/master/README.md#ssl).
 
-## Start with Docker Compose
+### 3. Start the stack and sign in
 
-Use the project's Compose file, set the host, database credentials and GitLab secrets for your instance, then run `docker compose up -d`. The example listens on port 10080 for HTTP and 10022 for SSH. To select a patch, set `GITLAB_IMAGE_VERSION` in the Compose project's `.env` file.
+```sh
+docker compose config --quiet
+docker compose pull
+docker compose up -d
+docker compose ps
+docker compose logs --tail 60 gitlab
+```
 
-When upgrading an existing installation, retain its encryption keys and storage mounts. GitLab 19 requires PostgreSQL 17 or 18. Plan any PostgreSQL major upgrade separately and verify backups before changing the database image. [Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) · [Database requirements](https://docs.gitlab.com/install/requirements/)
+The first boot runs database migrations. Once the following check reports success, open `http://localhost:10080/users/sign_in` and sign in as `root` with the initial password. Add your SSH public key to your profile before testing `ssh -T -p 10022 git@localhost`.
+
+```sh
+docker compose exec -T gitlab curl -fsS "http://127.0.0.1/-/readiness?all=1"
+```
+
+## Storage and service connections
+
+| Component | Persistent location | Operational detail |
+| --- | --- | --- |
+| GitLab | `/home/git/data` | Keep repositories, uploads, artifacts and local backups on this volume. Mount `/var/log/gitlab` separately to retain logs across container replacement. |
+| PostgreSQL | `/var/lib/postgresql` in the companion image | The example uses `postgresql:5432`, database `gitlabhq_production`, role `gitlab` and extensions `pg_trgm`, `btree_gist` and `amcheck` alongside the default `plpgsql`. |
+| Redis | `/data` in the Redis container | The example connects to `redis:6379`. Keep the internal service private and use `noeviction` for Sidekiq queues. |
+
+For an external database, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS`. Grant the application role permission to create objects in the target schema. GitLab 19 supports PostgreSQL 17 and 18. The image includes `postgresql-client-17` and `postgresql-client-18` and selects the matching client at startup. The supplied Compose file uses [PostgreSQL 18.7](https://hub.docker.com/r/huchengsheng/postgresql).
+
+For a standalone Redis instance, set `REDIS_HOST` and `REDIS_PORT`. The base Compose file waits for `huchengsheng/redis:7.4.12` to become healthy. The [companion Redis guide](https://github.com/HuChengSheng/docker-redis#use-with-gitlab) covers persistence and migration. GitLab does not support Redis Cluster.
+
+**Sentinel deployments** require the newer startup code in the repository. The three patch images listed above predate that change. Follow the [Sentinel build and deployment guide](https://github.com/HuChengSheng/docker-gitlab/blob/master/README.md#redis-sentinel) to build from the updated checkout. Its example creates separate Redis volumes. Plan data migration before switching an existing instance.
+
+## Back up, restore and upgrade
+
+From the same Compose directory, create an application backup and list the available archives.
+
+```sh
+docker compose run --rm gitlab app:rake gitlab:backup:create
+docker compose exec -T gitlab ls -lh /home/git/data/backups
+```
+
+Copy the archive off the host and store the original encryption keys and configuration separately. Back up external object storage independently. Test restoration with the same GitLab version and edition on isolated volumes. [Restore instructions](https://github.com/HuChengSheng/docker-gitlab/blob/master/README.md#restoring-backups) · [GitLab backup documentation](https://docs.gitlab.com/administration/backup_restore/)
+
+To upgrade from 19.4, set `GITLAB_IMAGE_VERSION=19.5.10` in the Compose directory's `.env` file. Run the following commands and wait for the instance to become ready. Confirm all [background migrations](https://docs.gitlab.com/update/background_migrations/) have finished before repeating with `GITLAB_IMAGE_VERSION=19.6.3`. Older installations may need earlier stops. [Upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
+
+```sh
+docker compose pull gitlab
+docker compose up -d --no-deps gitlab
+docker compose logs --tail 60 gitlab
+```
+
+## Troubleshooting
+
+- **HTTP 502 during startup** — Inspect migration output and run `docker compose exec gitlab supervisorctl status`. Check Puma, Workhorse and Gitaly before changing proxy settings.
+- **Database connection or schema errors** — Check `docker compose logs postgresql` and confirm the database name, credentials, extensions and schema grants.
+- **Wrong clone URL** — Compare the advertised GitLab host and ports with the host port mappings and reverse proxy configuration.
+
+## Source and support
+
+[Image Dockerfile](https://github.com/HuChengSheng/docker-gitlab/blob/master/Dockerfile) · [Builds](https://github.com/HuChengSheng/docker-gitlab/actions) · [GitHub Packages](https://github.com/HuChengSheng/docker-gitlab/pkgs/container/gitlab) · [GitLab CE source](https://gitlab.com/gitlab-org/gitlab-foss) · [GitLab administration](https://docs.gitlab.com/administration/) · [Upstream image project](https://github.com/sameersbn/docker-gitlab)

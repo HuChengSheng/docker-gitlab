@@ -14,24 +14,24 @@ spec:
     spec:
       containers:
       - name: redis
-        image: redis:7
+        image: huchengsheng/redis:7.4.12
         ports:
         - name: redis
           containerPort: 6379
         volumeMounts:
-        - mountPath: /var/lib/redis
+        - mountPath: /data
           name: data
         livenessProbe:
           exec:
             command:
-            - redis-cli
+            - redis-admin
             - ping
           initialDelaySeconds: 30
           timeoutSeconds: 5
         readinessProbe:
           exec:
             command:
-            - redis-cli
+            - redis-admin
             - ping
           initialDelaySeconds: 5
           timeoutSeconds: 1

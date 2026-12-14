@@ -1,6 +1,6 @@
 # GitLab Community Edition
 
-This image packages GitLab CE for Linux on AMD64 and ARM64. It uses the sameersbn data layout, environment variables and `app:start` entrypoint. Mount the GitLab data volume at `/home/git/data` and logs at `/var/log/gitlab`. PostgreSQL and Redis run separately.
+This image packages GitLab CE for Linux on AMD64 and ARM64. It uses the sameersbn data layout, environment variables and `app:start` entrypoint. Mount the GitLab data volume at `/home/git/data` and logs at `/var/log/gitlab`. Use [Docker Compose](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) 2.30 or later with [PostgreSQL 18.7](https://hub.docker.com/r/huchengsheng/postgresql) and [Redis 7.4.12](https://hub.docker.com/r/huchengsheng/redis). The services use `postgresql:5432` and `redis:6379` on the private network. Preserve `/var/lib/postgresql` and `/data`. GitLab 19.x includes PostgreSQL clients 17 and 18. Enable `pg_trgm`, `btree_gist` and `amcheck`, verify `plpgsql` and grant the GitLab role CREATE on the public schema. Back up both services and test migrations on copies before changing images. Do not downgrade Redis data or switch PostgreSQL majors in place.
 
 ## Versions and upgrades
 

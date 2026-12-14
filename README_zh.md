@@ -2506,13 +2506,13 @@ docker run --name gitlab -it --rm [OPTIONS] \
 
 ```bash
 docker-compose rm -sf gitlab
-docker-compose run --rm gitlab app:rake gitlab:backup:create
+docker compose run --rm gitlab app:rake gitlab:backup:create
 ```
 
 备份完成后，运行以下命令重新启动实例。
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ### 恢复备份
@@ -2552,8 +2552,8 @@ docker run --name gitlab -it --rm [OPTIONS] \
 使用 `docker-compose` 时，可用以下命令执行恢复。
 
 ```bash
-docker-compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
-docker-compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
+docker compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
+docker compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
 ```
 
 ### 备份 SSH 主机密钥
@@ -2625,12 +2625,12 @@ docker exec -it gitlab sudo -HEu git bundle exec rake gitlab:import:repos RAILS_
 
 ```bash
 ## For stopped instances
-docker-compose run --rm gitlab app:rake gitlab:env:info
-docker-compose run --rm gitlab app:rake gitlab:import:repos
+docker compose run --rm gitlab app:rake gitlab:env:info
+docker compose run --rm gitlab app:rake gitlab:import:repos
 
 ## For running instances
-docker-compose exec --user git gitlab bundle exec rake gitlab:env:info RAILS_ENV=production
-docker-compose exec gitlab sudo -HEu git bundle exec rake gitlab:import:repos RAILS_ENV=production
+docker compose exec --user git gitlab bundle exec rake gitlab:env:info RAILS_ENV=production
+docker compose exec gitlab sudo -HEu git bundle exec rake gitlab:import:repos RAILS_ENV=production
 ```
 
 ### 导入仓库

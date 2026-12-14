@@ -2,9 +2,11 @@
 
 In this document, we will explain how to set up Keycloak and integrate it into GitLab.
 
+Run the examples from the repository root with Compose 2.30 or later. For a new volume, set `export GITLAB_POSTGRESQL_IMAGE=huchengsheng/postgresql:18.7`. Use a matching database for existing data and [review the migration steps](../README.md#upgrading-postgresql) first. Replace the database passwords, GitLab keys and Keycloak credentials in [the example](docker-compose-keycloak.yml). This legacy Keycloak example is for isolated testing.
+
 ## Setting up Keycloak
 
-First, you need a client in Keycloak to authenticate with GitLab. You can start Keycloak by running `docker-compose up -d keycloak`.
+First, you need a client in Keycloak to authenticate with GitLab. You can start Keycloak by running `docker compose -f docs/docker-compose-keycloak.yml up -d keycloak`.
 
 When Keycloak is running, log in using the `Administration console`. You can visit the Keycloak on the [local IP](http://localhost:10081) of your laptop.
 
@@ -73,7 +75,7 @@ Visit the `Users` tab and click on `View all users` to modify the Admin user.
 Modify the `Email`, `First name` and `Last Name` fields.
 ![admin-account](images/keycloak-admin-acc.png)
 
-Deploy GitLab, Redis and PostgreSQL by running the following command: `docker-compose up -d gitlab redis postgresql`.
+Deploy GitLab, Redis and PostgreSQL by running the following command: `docker compose -f docs/docker-compose-keycloak.yml up -d gitlab redis postgresql`.
 
 You can now login on the local GitLab instance with with Keycloak on your [local IP](http://localhost:10080).
 

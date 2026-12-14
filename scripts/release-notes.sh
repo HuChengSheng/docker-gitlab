@@ -1,60 +1,26 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
+# Render from the checked-out version. Never execute Markdown as shell code.
+set -euo pipefail
+version=${GIT_TAG:-${1:-}}
+digest=${DIGEST:-${2:-}}
+[[ $version =~ ^[1-9][0-9]*\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && $version == "$(cat VERSION)" ]] || exit 1
+[[ $digest =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
+series=${version%.*}
+base="https://github.com/HuChengSheng/docker-gitlab/blob/$version"
+printf 'GitLab CE **%s** runs on Linux AMD64 and ARM64.\n\n' "$version"
+cat "maintenance/releases/$version.md"
+cat <<END
 
-RELEASE=${GIT_TAG:-$1}
+## Pull the image
 
-if [ -z "${RELEASE}" ]; then
-  echo "Usage:"
-  echo "./scripts/release-notes.sh v0.1.0"
-  exit 1
-fi
+\`\`\`sh
+docker pull huchengsheng/gitlab:$version
+docker pull ghcr.io/huchengsheng/gitlab:$version
+\`\`\`
 
-if ! git rev-list ${RELEASE} >/dev/null 2>&1; then
-  echo "${RELEASE} does not exist"
-  exit
-fi
+Both registries serve the same image index, \`$digest\`.
 
-PREV_RELEASE=${PREV_RELEASE:-$(git describe --tags --abbrev=0 ${RELEASE}^)}
-PREV_RELEASE=${PREV_RELEASE:-$(git rev-list --max-parents=0 ${RELEASE}^)}
-NOTABLE_CHANGES=$(git cat-file -p ${RELEASE} | sed '/-----BEGIN PGP SIGNATURE-----/,//d' | tail -n +6)
-CHANGELOG=$(git log --no-merges --pretty=format:'- [%h] %s (%aN)' ${PREV_RELEASE}..${RELEASE})
-if [ $? -ne 0 ]; then
-  echo "Error creating changelog"
-  exit 1
-fi
+Keep the original secrets and the volume mounted at \`/home/git/data\`. Follow the [required stops](https://docs.gitlab.com/update/upgrade_paths/) and complete background migrations before continuing.
 
-cat <<EOF
-${NOTABLE_CHANGES}
-
-## Docker Images for sameersbn/gitlab:${RELEASE}
-
-- [docker.io](https://hub.docker.com/r/sameersbn/gitlab/tags)
-- [quay.io](https://quay.io/repository/sameersbn/gitlab?tag=${RELEASE}&tab=tags)
-
-## Installation
-
-For installation and usage instructions please refer to the [README](https://github.com/sameersbn/docker-gitlab/blob/${RELEASE}/README.md)
-
-## Important notes
-
-Please note that this version does not yet include any rework as a consequence of the major release and possibly some functions in our implementation might not be usable yet or only to a limited extent.
-
-Don't forget to consider the version specific upgrading instructions for [GitLab CE](https://docs.gitlab.com/ee/update/) **before** upgrading your GitLab CE instance!
-
-Please note:
-
-- Before upgrading to GitLab 18 make sure to read and understand the [notes about breaking changes](https://about.gitlab.com/blog/2025/04/18/a-guide-to-the-breaking-changes-in-gitlab-18-0/).
-- In GitLab 18.0 and later, [PostgreSQL 16 or later is required](https://docs.gitlab.com/install/installation/#software-requirements).
-- See issues to be aware of when upgrading: <https://docs.gitlab.com/update/>.
-
-## Contributing
-
-You are kindly invited to provide contributions. If you find this image useful here's how you can help:
-
-- Send a Pull Request with your awesome new features and bug fixes
-- Be a part of the community and help resolve [issues](https://github.com/sameersbn/docker-gitlab/issues)
-- Support the development of this image with a [donation](http://www.damagehead.com/donate/)
-
-## Changelog
-
-${CHANGELOG}
-EOF
+[Deployment guide]($base/README.md) · [Validation report]($base/maintenance/reports/$series/$version.md)
+END

@@ -14,7 +14,19 @@ spec:
     spec:
       containers:
       - name: postgresql
-        image: kkimurak/sameersbn-postgresql:16
+        image: huchengsheng/postgresql:18.7
+        args: ["-c", "max_locks_per_transaction=128"]
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - /bin/bash
+              - -ec
+              - |
+                until [ "$(cat /proc/1/comm)" = postgres ] && pg_isready -q; do sleep 2; done
+                psql -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" -v role="$DB_USER" <<'SQL'
+                GRANT CREATE ON SCHEMA public TO :"role";
+                SQL
         env:
         - name: DB_USER
           value: gitlab
@@ -23,7 +35,7 @@ spec:
         - name: DB_NAME
           value: gitlab_production
         - name: DB_EXTENSION
-          value: pg_trgm
+          value: pg_trgm,btree_gist,amcheck
         ports:
         - name: postgres
           containerPort: 5432
@@ -43,13 +55,11 @@ spec:
         readinessProbe:
           exec:
             command:
-            - pg_isready
-            - -h
-            - localhost
-            - -U
-            - postgres
+            - /bin/bash
+            - -ec
+            - psql -U "$DB_USER" -d "$DB_NAME" -Atqc "SELECT has_schema_privilege(current_user, 'public', 'create')" | grep -qx t
           initialDelaySeconds: 5
-          timeoutSeconds: 1
+          timeoutSeconds: 5
       volumes:
       - name: data
         emptyDir: {}

@@ -1,6 +1,6 @@
 # Changelog
 
-**19.6.3 (maintenance candidate)**
+**Unreleased changes since 19.6.3**
 - Prepare the Shell secret link before Gitaly starts so an empty database can pass the initial GitLab setup check.
 - Add a single-platform OCI build path for overlay workers. Preserve literal backup names, Pages domains and explicit template arguments.
 - Pin application examples to 19.6.3 and require an explicit compatible database image in legacy Compose examples to prevent accidental major upgrades.

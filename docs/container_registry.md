@@ -22,7 +22,7 @@ Since `8.8.0` GitLab introduces a container registry. GitLab is helping to authe
 ## Prerequisites
 
 - [Docker Distribution](https://github.com/docker/distribution) >= 2.4
-- [Docker GitLab](https://github.com/sameersbn/docker-gitlab) >= 8.8.5-1
+- [Docker GitLab](https://github.com/HuChengSheng/docker-gitlab) with the [companion services](../README.md#database)
 
 ## Installation
 
@@ -65,7 +65,9 @@ creation. This information is not used at all.
 
 #### Update docker-compose.yml
 
-First add the configuration for the registry container to your `docker-compose.yml`.
+The [Registry example](docker-compose-registry.yml) uses the project Redis image. For a fresh PostgreSQL volume, set `export GITLAB_POSTGRESQL_IMAGE=huchengsheng/postgresql:18.7`. For existing data, [check the migration path](../README.md#upgrading-postgresql) first. Replace the sample secrets, hostnames and certificates. From the repository root, validate with `docker compose -f docs/docker-compose-registry.yml config --quiet`.
+
+To configure an existing deployment manually, add the registry service to your `docker-compose.yml`.
 
 ```yaml
     registry:
@@ -191,7 +193,7 @@ where:
 | `SSL_REGISTRY_KEY_PATH`    | The private key of the `SSL_REGISTRY_CERT_PATH`. This will be later used in nginx to proxy your registry via https. |
 | `SSL_REGISTRY_CERT_PATH`    | The certificate for the private key of `SSL_REGISTRY_KEY_PATH`. This will be later used in nginx to proxy your registry via https. |
 
-For more info look at [Available Configuration Parameters](https://github.com/sameersbn/docker-gitlab#available-configuration-parameters).
+For more info look at [Available Configuration Parameters](https://github.com/HuChengSheng/docker-gitlab#available-configuration-parameters).
 
 A minimum set of these parameters are required to use the GitLab Container Registry feature.
 
@@ -291,7 +293,7 @@ Execute the rake task with a removeable container.
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    sameersbn/gitlab:18.4.1 app:rake gitlab:backup:create
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:backup:create
 ```
 
 ### Restoring Backups
@@ -308,7 +310,7 @@ Execute the rake task to restore a backup. Make sure you run the container in in
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    sameersbn/gitlab:18.4.1 app:rake gitlab:backup:restore
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:backup:restore
 ```
 
 The list of all available backups will be displayed in reverse chronological order. Select the backup you want to restore and continue.
@@ -317,31 +319,14 @@ To avoid user interaction in the restore operation, specify the timestamp of the
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    sameersbn/gitlab:18.4.1 app:rake gitlab:backup:restore BACKUP=1417624827
+    huchengsheng/gitlab:19.5.10 app:rake gitlab:backup:restore BACKUP=1417624827
 ```
 
 ## Upgrading from an existing GitLab installation
 
-If you want enable this feature for an existing instance of GitLab you need to do the following steps.
-
-- **Step 1**: Update the docker image.
-
-```bash
-docker pull sameersbn/gitlab:18.4.1
-```
-
-- **Step 2**: Stop and remove the currently running image
-
-```bash
-docker stop gitlab && docker rm gitlab
-```
-
-- **Step 3**: Create a backup
-
-```bash
-docker run --name gitlab -it --rm [OPTIONS] \
-    sameersbn/gitlab:x.x.x app:rake gitlab:backup:create
-```
+1. Verify the [upgrade path](../README.md#upgrading). Enable the Registry separately from a GitLab or database upgrade.
+2. Back up the current version before replacing any containers. Save GitLab configuration, encryption keys and Registry storage separately. Test the restore in isolation.
+3. Keep your current data mounts, network and credentials. Adapt the examples below to the installed GitLab version.
 
 - **Step 4**: Create a certs folder
 Create an authentication certificate with [Generating certificate for authentication with the registry](#generating-certificate-for-authentication-with-the-registry).
@@ -380,8 +365,8 @@ docker run --name gitlab -d [PREVIOUS_OPTIONS] \
 --env 'GITLAB_REGISTRY_API_URL=http://registry:5000/' \
 --env 'GITLAB_REGISTRY_CERT_PATH=/certs/registry-auth.crt' \
 --env 'GITLAB_REGISTRY_KEY_PATH=/certs/registry-auth.key' \
---link registry:registry
-sameersbn/gitlab:18.4.1
+--link registry:registry \
+huchengsheng/gitlab:19.5.10
 ```
 
 [storage-config]: https://docs.docker.com/registry/configuration/#storage

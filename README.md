@@ -1892,7 +1892,7 @@ The database type. Currently only postgresql is supported. Possible values: `pos
 
 ##### `DB_ENCODING`
 
-The database encoding. For `DB_ADAPTER` values `postgresql` this parameter defaults and `utf8` respectively.
+Database encoding. When `DB_ADAPTER` is `postgresql`, the default is `utf8`.
 
 ##### `DB_HOST`
 
@@ -2132,7 +2132,7 @@ Allow users with existing accounts to login and auto link their account via the 
 
 ##### `OAUTH_EXTERNAL_PROVIDERS`
 
-Comma separated list if oauth providers to disallow access to `internal` projects. Users creating accounts via these providers will have access internal projects. Accepted values are `cas3`, `github`, `bitbucket`, `gitlab`, `google_oauth2`, `facebook`, `twitter`, `saml`, `crowd`, `auth0` and `azure_oauth2`. No default.
+Comma-separated list of external OAuth providers. Users who create an account or sign in through these providers are marked as external and do not automatically gain access to `internal` projects. Accepted values are `cas3`, `github`, `bitbucket`, `gitlab`, `google_oauth2`, `facebook`, `twitter`, `saml`, `crowd`, `auth0` and `azure_oauth2`. No default.
 
 ##### `OAUTH_ALLOW_BYPASS_TWO_FACTOR`
 
@@ -2555,15 +2555,15 @@ Sentry environment. Defaults to `production`.
 All the above environment variables can be put into a [secrets](https://docs.docker.com/compose/compose-file/#secrets) or [config](https://docs.docker.com/compose/compose-file/#configs) file
 and then both docker-compose and Docker Swarm can import them into your gitlab container.
 
-On startup, the gitlab container will source env vars from a config file labeled `gitlab-config`, and then a secrets file labeled `gitlab-secrets` (both mounted in the default locations).
+On startup, the gitlab container will source env vars from a config file labeled `gitlab-configs`, and then a secrets file labeled `gitlab-secrets` (both mounted in the default locations).
 
 See the example [`contrib/docker-swarm/docker-compose.yml`](./contrib/docker-swarm/docker-compose.yml) file, and the
 example `gitlab.configs` and `gitlab.secrets` file.
 You may as well choose file names other than the example source files (`gitlab.configs` and `gitlab.secrets`) and update
 the `file: ./gitlab.configs` and `file: ./gitlab.secrets` references accordingly. But do not alter the config
-keys [`gitlab-configs`](contrib/docker-swarm/docker-compose.yml#L158) and
-[`gitlab-secrets`](contrib/docker-swarm/docker-compose.yml#L162) as they are currently
-[hardcoded](./assets/runtime/functions#L4:L9) and thus must be kept as in the example.
+keys [`gitlab-configs`](contrib/docker-swarm/docker-compose.yml#L178) and
+[`gitlab-secrets`](contrib/docker-swarm/docker-compose.yml#L182) as they are currently
+[hardcoded](./assets/runtime/functions#L4-L9) and thus must be kept as in the example.
 
 If you're not using one of these files, then don't include its entry in the docker-compose file.
 
@@ -2752,7 +2752,7 @@ Usage when using `docker-compose` can also be found there.
 >
 > If you're using PostgreSQL image other than the above, please review section [Upgrading PostgreSQL](#upgrading-postgresql).
 
-GitLabHQ releases new versions on the 22nd of every month, bugfix releases immediately follow. I update this project almost immediately when a release is made (at least it has been the case so far). If you are using the image in production environments I recommend that you delay updates by a couple of days after the gitlab release, allowing some time for the dust to settle down.
+Check the [GitLab release schedule](https://docs.gitlab.com/releases/) and the [maintenance policy](https://docs.gitlab.com/policy/maintenance/). For production, review the patch and verify your upgrade and restore plan before deploying.
 
 To upgrade to newer gitlab releases, simply follow this 4 step upgrade procedure.
 

@@ -1,22 +1,24 @@
 services:
   redis:
     restart: always
-    image: redis:7
-    command:
-      - --loglevel warning
+    image: huchengsheng/redis:7.4.12
+    stop_grace_period: 1m
     volumes:
-      - /srv/docker/gitlab/redis:/var/lib/redis:Z
+      - /srv/docker/gitlab/redis:/data:Z
 
   postgresql:
     restart: always
+    # Fresh volume example: GITLAB_POSTGRESQL_IMAGE=huchengsheng/postgresql:18.7
+    # Migrate older clusters separately. Check the public schema grant in the README.
     image: ${GITLAB_POSTGRESQL_IMAGE:?Select a verified PostgreSQL 17 or 18 image for this volume}
+    command: ["-c", "max_locks_per_transaction=128"]
     volumes:
       - /srv/docker/gitlab/postgresql:/var/lib/postgresql:Z
     environment:
       - DB_USER=gitlab
       - DB_PASS=password
       - DB_NAME=gitlabhq_production
-      - DB_EXTENSION=pg_trgm,btree_gist
+      - DB_EXTENSION=pg_trgm,btree_gist,amcheck
 
   gitlab:
     restart: always

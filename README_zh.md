@@ -14,8 +14,6 @@ docker pull huchengsheng/gitlab:19.6.3
 
 本分支默认使用 GitLab CE `19.6.3`。运行 `docker compose config --images` 确认实际选择的镜像。请先检查[必须经过的升级版本](https://docs.gitlab.com/update/upgrade_paths/)和[后台迁移](https://docs.gitlab.com/update/background_migrations/)，再移除过期的 `GITLAB_IMAGE_VERSION` 覆盖设置。12 月 9 日发布的[补丁](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-3-released/)本身没有新增迁移。
 
-两个 Swarm 示例以及 Keycloak 和 Registry 示例此前使用 PostgreSQL 16，现在要求在 Compose 或服务栈环境中显式设置 `GITLAB_POSTGRESQL_IMAGE`。此变量没有默认值，需填写兼容的 PostgreSQL 17 或 18 完整镜像引用。**新建**数据卷时可使用 `export GITLAB_POSTGRESQL_IMAGE=huchengsheng/postgresql:18.7`。已有数据请先在经过验证的副本上单独迁移。先启动数据库，确认 `gitlab` 能在 `gitlabhq_production` 的 public 模式下创建对象，再启动 GitLab。主 Compose 文件会自动授权，无需新增设置。
-
 ## 已发布的镜像
 
 | 维护系列 | 已验证的补丁标签 |
@@ -35,7 +33,7 @@ GitHub Actions 在原生 AMD64 和 ARM64 运行器上分别构建每个补丁版
 - [参与贡献](#参与贡献)
 - [团队](#团队)
 - [问题反馈](#问题反馈)
-- [公告](https://github.com/sameersbn/docker-gitlab/issues/39)
+- [公告](https://github.com/HuChengSheng/docker-gitlab/releases)
 - [前置条件](#前置条件)
 - [安装](#安装)
 - [快速开始](#快速开始)
@@ -112,7 +110,7 @@ GitHub Actions 在原生 AMD64 和 ARM64 运行器上分别构建每个补丁版
 如果这个镜像对你有帮助，欢迎通过以下方式参与项目。
 
 - 提交拉取请求，添加新功能或修复缺陷。
-- 加入社区，帮助解决[问题](https://github.com/sameersbn/docker-gitlab/issues)。
+- 加入社区，帮助解决[问题](https://github.com/HuChengSheng/docker-gitlab/issues)。
 - 通过[捐赠](http://www.damagehead.com/donate/)支持镜像开发。
 
 ## 团队
@@ -138,7 +136,7 @@ Fedora 和 RHEL/CentOS 用户可以在隔离测试环境中用 `setenforce 0` �
 
 还可以设置 `DEBUG=true` 启用入口脚本的调试输出，以定位配置问题。
 
-如果升级 Docker 和排查 SELinux 后问题依旧，请到[问题页面](https://github.com/sameersbn/docker-gitlab/issues)提交反馈。
+如果升级 Docker 和排查 SELinux 后问题依旧，请到[问题页面](https://github.com/HuChengSheng/docker-gitlab/issues)提交反馈。
 
 请在报告中提供以下信息。
 
@@ -149,7 +147,7 @@ Fedora 和 RHEL/CentOS 用户可以在隔离测试环境中用 `setenforce 0` �
 
 ## 前置条件
 
-运行 GitLab 的 Docker 主机至少需要 1 GB 可用内存。详情请查阅 GitLab [硬件要求](https://github.com/gitlabhq/gitlabhq/blob/master/doc/install/requirements.md#hardware-requirements)。
+数据库启动钩子需要 Docker Compose 2.30 或更新版本。请参照 [GitLab 系统要求](https://docs.gitlab.com/install/requirements/) 为三个服务规划内存、CPU 和磁盘。
 
 ## 安装
 
@@ -176,10 +174,10 @@ docker pull huchengsheng/gitlab:19.6.3
 
 ## 快速开始
 
-使用 [docker-compose](https://docs.docker.com/compose/) 是最快的入门方法。
+[Compose 文件](docker-compose.yml) 会启动 GitLab、PostgreSQL 和 Redis。全新部署时将文件下载到空目录。将两处 `DB_PASS` 改为相同的强密码，并替换下列全部示例密钥。已有部署须保留原有密钥、数据库凭证和项目名称，先备份并阅读数据库与 Redis 迁移说明，再启动服务。
 
 ```bash
-wget https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/master/docker-compose.yml
+wget https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.6/docker-compose.yml
 ```
 
 为以下每个变量分别生成长度至少为 `64` 个字符的随机字符串。各变量为 `GITLAB_SECRETS_OTP_KEY_BASE`、`GITLAB_SECRETS_DB_KEY_BASE`、`GITLAB_SECRETS_SECRET_KEY_BASE`、`GITLAB_SECRETS_ENCRYPTED_SETTINGS_KEY_BASE`，用途如下。
@@ -202,7 +200,9 @@ wget https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/master/docker-
 运行以下命令启动 GitLab。
 
 ```bash
+docker compose config --images
 docker compose up -d
+docker compose ps
 ```
 
 当 `/-/readiness` 返回 HTTP 200 后，打开 `http://localhost:10080`。随附的 Compose 文件运行 PostgreSQL 18，并授予应用角色在 public 模式下创建对象的权限。
@@ -238,96 +238,71 @@ docker run --name gitlab -d \
 
 ### 数据库
 
-GitLab 使用数据库后端保存数据。本镜像可以配置为使用 PostgreSQL。
+默认部署通过 Compose 私有网络连接 [docker-postgresql](https://github.com/HuChengSheng/docker-postgresql) 和 [docker-redis](https://github.com/HuChengSheng/docker-redis)，使用下列服务。
 
-*注意*　GitLab 现已要求使用 PostgreSQL。若仍使用其他数据库，可以暂时保留 12.1 之前的旧镜像，或迁移到 PostgreSQL。
+| 服务 | 镜像 | 容器内连接地址 | 持久化挂载点 |
+| --- | --- | --- | --- |
+| PostgreSQL | `huchengsheng/postgresql:18.7` | `postgresql:5432` | `/var/lib/postgresql` |
+| Redis | `huchengsheng/redis:7.4.12` | `redis:6379` | `/data` |
+| GitLab CE | `huchengsheng/gitlab:19.6.3` | `gitlab:80` | `/home/git/data` |
 
 #### PostgreSQL
 
-镜像包含 PostgreSQL 17 和 18 客户端。请使用版本匹配且受支持的服务端，并在备份前查看启动日志，确认实际使用的客户端。
+[GitLab 19.x 支持 PostgreSQL 17 和 18](https://docs.gitlab.com/install/requirements/#postgresql)。镜像内置 `postgresql-client-17` 和 `postgresql-client-18`。PostgreSQL 16 低于最低要求，PostgreSQL 19 超出支持范围。
+
+启动时，镜像读取 `server_version_num`，在 `/home/git/.postgresqlrc` 中选择对应的客户端，随后移除未使用的客户端包。最低版本为 `170000`。警告阈值 `180007` 记录已测试的补丁版本，后续 18.x 安全更新仍可使用。数据库主版本升级后应重建 GitLab 容器，并在备份前检查实际选择的客户端。
+
+```sh
+docker compose exec -T postgresql psql -U gitlab -d gitlabhq_production -c 'SHOW server_version'
+docker compose exec -T gitlab cat /home/git/.postgresqlrc
+docker compose exec -T -u git gitlab pg_dump --version
+```
 
 ##### 外部 PostgreSQL 服务器
 
-本镜像也支持通过环境变量配置外部 PostgreSQL 服务器。
+在 GitLab 中设置 `DB_ADAPTER=postgresql`、`DB_HOST`、`DB_PORT`（默认 `5432`）、`DB_USER`、`DB_PASS` 和 `DB_NAME`。新建数据库时，在管理员的 `psql` 会话中执行下列命令，按提示输入与 `DB_PASS` 一致的密码。已有数据库只需核对权限与扩展，切勿重新创建角色或数据库。
 
 ```sql
-CREATE ROLE gitlab with LOGIN CREATEDB PASSWORD 'password';
-CREATE DATABASE gitlabhq_production;
-GRANT ALL PRIVILEGES ON DATABASE gitlabhq_production to gitlab;
+CREATE ROLE gitlab LOGIN;
+\password gitlab
+CREATE DATABASE gitlabhq_production OWNER gitlab;
 \connect gitlabhq_production
-GRANT CREATE ON SCHEMA public TO gitlab;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE EXTENSION IF NOT EXISTS btree_gist;
-```
-
-请在新数据库中以管理员身份打开 psql 会话，执行以下命令。
-
-现在可以启动 GitLab 应用了。
-
-*注意*　以下示例假定 PostgreSQL 服务器的主机地址为 `192.168.1.100`。
-
-```bash
-docker run --name gitlab -d \
-    --env 'DB_HOST=192.168.1.100' \
-    --env 'DB_NAME=gitlabhq_production' \
-    --env 'DB_USER=gitlab' --env 'DB_PASS=password' \
-    --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.3
+CREATE EXTENSION IF NOT EXISTS amcheck;
+GRANT CREATE ON SCHEMA public TO gitlab;
+SELECT extname FROM pg_extension ORDER BY extname;
 ```
 
 ##### 连接 PostgreSQL 容器
 
-全新安装时请参考 [Compose 示例](docker-compose.yml)。它会设置 `pg_trgm` 和 `btree_gist`，授予 GitLab 角色在 public 模式下的 CREATE 权限，并等待授权生效后再启动 Rails。更新补丁时请保留原有数据库卷和密钥。
+基础配置使用 `DB_HOST=postgresql`、`DB_USER=gitlab`、`DB_NAME=gitlabhq_production` 和 `DB_EXTENSION=pg_trgm,btree_gist,amcheck`。PostgreSQL 默认提供 `plpgsql`。启动钩子 `post_start` 授予模式权限。两项依赖的健康检查均通过后，GitLab 才会启动。
+
+Keycloak、Registry 和两个 Swarm 示例均须显式设置 `GITLAB_POSTGRESQL_IMAGE`，选择与数据卷兼容的镜像。**新数据卷**可使用 `export GITLAB_POSTGRESQL_IMAGE=huchengsheng/postgresql:18.7`。Swarm 不支持 Compose 生命周期钩子。请先启动数据库，在目标库中执行上述模式授权语句，再启动 GitLab。Kubernetes 示例使用 `emptyDir`，仅供测试。需保留数据时请改用持久卷。
 
 ##### 升级 PostgreSQL
 
-请单独规划[数据库升级](https://docs.gitlab.com/administration/postgresql/)。先停止所有写入，并在隔离实例上确认可以完整恢复。迁移后检查服务端和客户端版本、扩展、所有者及模式权限。
+更换主版本前，请备份数据，用副本验证恢复，并遵循 [PostgreSQL 升级指南](https://www.postgresql.org/docs/current/upgrading.html)。保留原卷，未经迁移验证切勿直接用新主版本启动旧集群。
 
 ### Redis
 
-GitLab 使用 Redis 存储键值数据。可以通过环境变量指定 Redis 服务器的连接信息。
+[GitLab 建议使用 Redis 7.2，最低要求为 7.0](https://docs.gitlab.com/install/requirements/#redis-or-valkey)。本项目选用 `7.4.12`，采用 `noeviction` 策略保护 Sidekiq 队列。可使用单机 Redis，或搭配兼容客户端使用 Sentinel。GitLab 不支持 Redis Cluster。
 
 #### 内置 Redis 服务器
 
-镜像已移除内置 Redis 服务器。请[连接 Redis 容器](#连接-redis-容器)或配置[外部 Redis](#外部-redis-服务器) 连接。
+Redis 在独立容器中运行。请勿对外开放 `6379` 端口。默认 GitLab 客户端无密码连接。
 
 #### 外部 Redis 服务器
 
-启动 GitLab 镜像时设置环境变量，即可配置外部 Redis 服务器。
-
-*注意*　以下示例假定 Redis 服务器的主机地址为 `192.168.1.100`。
-
-```bash
-docker run --name gitlab -it --rm \
-    --env 'REDIS_HOST=192.168.1.100' --env 'REDIS_PORT=6379' \
-    huchengsheng/gitlab:19.6.3
-```
+设置 `REDIS_HOST`、`REDIS_PORT`（默认 `6379`）和 `REDIS_DB_NUMBER`（默认 `0`）。已发布的 19.4.12、19.5.10 和 19.6.3 镜像尚未包含 [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13) 的认证客户端与 Sentinel 改动。如需这些功能，请使用[更新后的运行脚本和叠加配置](https://github.com/HuChengSheng/docker-gitlab/tree/master#redis-sentinel)。
 
 #### 连接 Redis 容器
 
-可以通过链接 Redis 容器来满足 GitLab 对 Redis 的依赖。链接时，请将 Redis 容器的别名设置为 **redisio**。
+Compose 通过服务名 `redis` 解析地址。替换容器时保留项目名和 `redis-data:/data` 挂载。切换镜像前核实实际数据目录、持久化模式与服务端版本，先备份并用副本验证。旧示例将卷挂载到 `/var/lib/redis`，但服务端实际写入 `/data`。删除原容器前务必检查匿名卷。切勿对较新版本的数据原地降级。
 
-以下使用 [Redis](https://github.com/docker-library/redis) 镜像演示容器链接。详情见其 [README](https://github.com/docker-library/docs/blob/master/redis/README.md)。
-
-首先从 Docker 镜像仓库拉取 Redis 镜像。
-
-```bash
-docker pull redis:7
-```
-
-启动 Redis 容器。
-
-```bash
-docker run --name gitlab-redis -d \
-    --volume /srv/docker/gitlab/redis:/data \
-    redis:7
-```
-
-现在可以启动 GitLab 应用了。
-
-```bash
-docker run --name gitlab -d --link gitlab-redis:redisio \
-    huchengsheng/gitlab:19.6.3
+```sh
+docker compose exec -T redis redis-cli ping
+docker compose exec -T redis redis-cli CONFIG GET dir appendonly maxmemory-policy
 ```
 
 #### 邮件
@@ -780,10 +755,10 @@ docker run --name gitlab -d [OPTIONS] \
 
 本节介绍管理员可以更改状态的功能开关（见 <https://docs.gitlab.com/ee/administration/feature_flags.html>）。有关项目部署设置中的功能开关，请参阅 <https://docs.gitlab.com/ee/operations/feature_flags.html>。
 
-GitLab 利用功能开关提前部署开发中的功能，再逐步向用户开放。有权访问 [Rails 控制台](https://docs.gitlab.com/ee/administration/feature_flags.html#how-to-enable-and-disable-features-behind-flags)或[功能开关 API](https://docs.gitlab.com/ee/api/features.html) 的 GitLab 管理员可以控制这些开关。`sameersbn/gitlab` 是从源码安装 GitLab 的容器镜像。
+GitLab 利用功能开关提前部署开发中的功能，再逐步向用户开放。有权访问 [Rails 控制台](https://docs.gitlab.com/ee/administration/feature_flags.html#how-to-enable-and-disable-features-behind-flags)或[功能开关 API](https://docs.gitlab.com/ee/api/features.html) 的 GitLab 管理员可以控制这些开关。`huchengsheng/gitlab` 是从源码安装 GitLab 的容器镜像。
 各版本的文档中列出了 GitLab 的全部功能开关，见 <https://docs.gitlab.com/ee/user/feature_flags.html>。
 
-对于 `sameersbn/gitlab`，除上述方法外，还可以通过环境变量 [`GITLAB_FEATURE_FLAGS_DISABLE_TARGETS`](#gitlab_feature_flags_disable_targets) 和 [`GITLAB_FEATURE_FLAGS_ENABLE_TARGETS`](#gitlab_feature_flags_enable_targets) 控制开关。
+对于 `huchengsheng/gitlab`，除上述方法外，还可以通过环境变量 [`GITLAB_FEATURE_FLAGS_DISABLE_TARGETS`](#gitlab_feature_flags_disable_targets) 和 [`GITLAB_FEATURE_FLAGS_ENABLE_TARGETS`](#gitlab_feature_flags_enable_targets) 控制开关。
 镜像会递归查找 [`${GITLAB_INSTALL_DIR}/config/feature_flags`](https://gitlab.com/gitlab-org/gitlab-foss/-/tree/master/config/feature_flags) 目录（通常为 `/home/git/gitlab/config/feature_flags/`）中的 yml 文件，根据文件列表确定可用的功能开关。
 
 以下是 `docker-compose.yml` 示例的部分内容。
@@ -1773,7 +1748,7 @@ Docker 容器位于反向代理后方时，如不希望将代理 IP 显示为客
 
 ##### `REDIS_HOST`
 
-Redis 服务器主机名，默认为 `localhost`。
+Redis 主机。Compose 网络中设为 `redis`。直接连接时必须指定，旧式容器链接已提供主机名的情况除外。
 
 ##### `REDIS_PORT`
 
@@ -1781,7 +1756,7 @@ Redis 连接端口，默认为 `6379`。
 
 ##### `REDIS_DB_NUMBER`
 
-Redis 数据库编号，默认为 0。
+Redis 数据库编号，默认为 `0`。
 
 ##### `PUMA_WORKERS`
 
@@ -1829,11 +1804,11 @@ Sidekiq 使用的日志格式，默认为 `json`。
 
 ##### `DB_ENCODING`
 
-数据库编码。当 `DB_ADAPTER` 为 `postgresql` 时，默认编码为 `utf8`。
+数据库编码，默认为 `unicode`。
 
 ##### `DB_HOST`
 
-数据库服务器主机名，默认为 `localhost`。
+数据库主机。除非通过旧式容器链接提供，否则必须设置。Compose 使用 `postgresql`。
 
 ##### `DB_PORT`
 
@@ -1841,15 +1816,15 @@ Sidekiq 使用的日志格式，默认为 `json`。
 
 ##### `DB_NAME`
 
-数据库名，默认为 `gitlabhq_production`。
+数据库名称，默认为 `gitlabhq_production`。
 
 ##### `DB_USER`
 
-数据库用户名，默认为 `root`。
+数据库角色。未设置时默认为 `root`，Compose 设为 `gitlab`。
 
 ##### `DB_PASS`
 
-数据库密码，默认不设置密码。
+数据库密码。没有内置密码，须与应用角色的密码一致。
 
 ##### `DB_POOL`
 
@@ -2531,13 +2506,13 @@ docker run --name gitlab -it --rm [OPTIONS] \
 
 ```bash
 docker-compose rm -sf gitlab
-docker-compose run --rm gitlab app:rake gitlab:backup:create
+docker compose run --rm gitlab app:rake gitlab:backup:create
 ```
 
 备份完成后，运行以下命令重新启动实例。
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ### 恢复备份
@@ -2577,8 +2552,8 @@ docker run --name gitlab -it --rm [OPTIONS] \
 使用 `docker-compose` 时，可用以下命令执行恢复。
 
 ```bash
-docker-compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
-docker-compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
+docker compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
+docker compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
 ```
 
 ### 备份 SSH 主机密钥
@@ -2650,12 +2625,12 @@ docker exec -it gitlab sudo -HEu git bundle exec rake gitlab:import:repos RAILS_
 
 ```bash
 ## For stopped instances
-docker-compose run --rm gitlab app:rake gitlab:env:info
-docker-compose run --rm gitlab app:rake gitlab:import:repos
+docker compose run --rm gitlab app:rake gitlab:env:info
+docker compose run --rm gitlab app:rake gitlab:import:repos
 
 ## For running instances
-docker-compose exec --user git gitlab bundle exec rake gitlab:env:info RAILS_ENV=production
-docker-compose exec gitlab sudo -HEu git bundle exec rake gitlab:import:repos RAILS_ENV=production
+docker compose exec --user git gitlab bundle exec rake gitlab:env:info RAILS_ENV=production
+docker compose exec gitlab sudo -HEu git bundle exec rake gitlab:import:repos RAILS_ENV=production
 ```
 
 ### 导入仓库
@@ -2671,69 +2646,20 @@ docker run --name gitlab -it --rm [OPTIONS] \
 
 运行 Rake 任务的详细方法见 [Rake 任务](#rake-任务)。
 该节还介绍了使用 `docker-compose` 时的操作方法。
-
 ### 升级
 
-如果自定义了 [Pages 双向 TLS 配置](https://gitlab.com/gitlab-org/gitlab-pages/-/blob/v19.6.3/README.md)，部署前请检查 `tls-client-auth-domains`。应使用有效主机名。在配置文件中将多个主机名写成一个逗号分隔的列表，或在命令行中多次指定该选项。匹配时忽略大小写。请确认客户端认证确实要求提供证书。分别携带和不携带证书，使用原始 Host 测试请求，包括命名空间位于 URL 路径中的部署。请检查启动警告，确认哪些域名无法强制执行证书验证。
+1. 核对[必须经过的升级版本](https://docs.gitlab.com/update/upgrade_paths/)和[数据库要求](https://docs.gitlab.com/install/requirements/)。从 19.4 升至 19.6 时，须先升级到 19.5.10。每一步都要等后台迁移全部结束。
+2. 用当前版本备份 GitLab。单独保存配置、加密密钥、PostgreSQL 与 Redis 数据。替换容器前先验证恢复，并保留原 Compose 项目和数据卷。
+3. 将 `GITLAB_IMAGE_VERSION` 设为下一步确认可用的补丁版本。核对解析后的镜像。GitLab 升级、数据库迁移和 Redis 迁移应分别进行。
 
-> **重要提示**
->
-> 从 GitLab `8.6.0` 起，使用 PostgreSQL 时应在 GitLab 数据库中启用 `pg_trgm` 扩展。详情见 GitLab 的 [PostgreSQL 要求](http://doc.gitlab.com/ce/install/requirements.html#postgresql-requirements)。
->
-> 升级 GitLab 前，请确认 PostgreSQL 为 17 或 18，并已启用两个必需的扩展。
->
-> 请记住以下历史版本要求。
->
-> - 从 13.7.0 起，需要 PostgreSQL 12.x。
-> - 从 16.0.0 起，需要 PostgreSQL 13.x。
-> - 从 17.0.0 起，需要 PostgreSQL 14.x。
-> - 从 18.0.0 起，需要 PostgreSQL 16.x。
->
-> 如果使用的 PostgreSQL 镜像与上述版本不同，请参阅[升级 PostgreSQL](#升级-postgresql)。
-
-更新前，请查阅[维护政策](https://docs.gitlab.com/policy/maintenance/)和本分支的[升级说明](https://docs.gitlab.com/update/versions/gitlab_19_changes/)。
-
-升级到较新的 GitLab 版本时，请按以下四步操作。
-
-> **注意**
->
-> 从 `sameersbn/gitlab:7.x.x` 直接升级到 `huchengsheng/gitlab:19.6.3` 可能遇到问题。必须先升级到 `sameersbn/gitlab:8.0.5-1`，才能继续升级到 `sameersbn/gitlab:8.1.0` 或更高版本。
-
-- **第 1 步**　更新 Docker 镜像。
-
-```bash
-docker pull huchengsheng/gitlab:19.6.3
+```sh
+docker compose config --images
+docker compose pull gitlab
+docker compose up -d --no-deps gitlab
+docker compose logs --tail=100 gitlab
 ```
 
-- **第 2 步**　停止并移除当前运行的容器。
-
-```bash
-docker stop gitlab
-docker rm gitlab
-```
-
-- **第 3 步**　创建备份。
-
-```bash
-docker run --name gitlab -it --rm [OPTIONS] \
-    sameersbn/gitlab:x.x.x app:rake gitlab:backup:create
-```
-
-将 `x.x.x` 替换为升级前使用的版本。例如，若从 `6.0.0` 升级，请将 `x.x.x` 设为 `6.0.0`。
-
-- **第 4 步**　启动新镜像。
-
-> **注意**　从 GitLab `8.0.0` 起，启动镜像时需要提供 `GITLAB_SECRETS_DB_KEY_BASE` 参数。
-
-> **注意**　从 GitLab `8.11.0` 起，启动镜像时需要提供 `GITLAB_SECRETS_SECRET_KEY_BASE` 和 `GITLAB_SECRETS_OTP_KEY_BASE` 参数。首次设置时，两者都应使用 `/home/git/data/.secret` 文件中的内容。详见[可用配置参数](#可用配置参数)。
-
-> **注意**　从 GitLab 13.7 起，启动镜像时应提供 `GITLAB_SECRETS_ENCRYPTED_SETTINGS_KEY_BASE` 参数。省略时 GitLab 会自动生成密钥，因此仍可启动。若未备份 `secrets.yml`，关闭容器后将丢失该密钥。
-
-> **注意**　从 GitLab 17.8 起，需要提供 `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`、`GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY` 和 `GITLAB_SECRETS_ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT`。如果省略，GitLab 会自动生成这些密钥，镜像仍能启动。**但如果关闭容器前未备份 `secrets.yml`，这些设置将丢失。以加密方式保存的设置（例如依赖代理设置）将无法使用，也无法恢复。**
-
-```bash
-docker run --name gitlab -d [OPTIONS] huchengsheng/gitlab:19.6.3
-```
+4. 检查 `/-/readiness?all=1`、登录、代码仓库和 Sidekiq。在**管理中心 > 监控 > 后台迁移**中确认全部完成后再继续。升级失败时，请一并恢复匹配的版本、数据与密钥。
 
 ### 访问容器终端
 

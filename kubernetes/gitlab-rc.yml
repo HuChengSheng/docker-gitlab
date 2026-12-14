@@ -58,8 +58,8 @@ spec:
         - name: GITLAB_BACKUP_TIME
           value: 01:00
 
-        - name: DB_TYPE
-          value: postgres
+        - name: DB_ADAPTER
+          value: postgresql
         - name: DB_HOST
           value: postgresql
         - name: DB_PORT

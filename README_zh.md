@@ -26,7 +26,7 @@ docker pull huchengsheng/gitlab:19.7.0
 
 以上三个版本均在 Gitaly 启动前准备 GitLab Shell 密钥并保留已有密钥，按原文件名处理备份，在 NGINX 配置中转义 Pages 域名。旧版 Compose 示例要求显式指定数据库镜像。两个镜像仓库均已验证 Linux AMD64 和 ARM64 清单。
 
-**从 19.4 升级到 19.6 必须先经过 19.5。** 请先升级到 `19.5.11`，等待后台迁移完成后再升级到 `19.6.4`。[升级指南](DOCKERHUB.md) · [GitLab 升级路径](https://docs.gitlab.com/update/upgrade_paths/)
+**从 19.4 升级到 19.7 必须先经过 19.5。** 请先升级到 `19.5.11`，等待后台迁移完成后再升级到 `19.7.0`。[升级指南](DOCKERHUB.md) · [GitLab 升级路径](https://docs.gitlab.com/update/upgrade_paths/)
 
 GitHub Actions 在原生 AMD64 和 ARM64 运行器上分别构建每个补丁版本，检查应用能否正常启动后再发布多架构标签。[构建和发布工作流](https://github.com/HuChengSheng/docker-gitlab/actions/workflows/publish.yml)
 
@@ -2537,7 +2537,7 @@ docker compose up -d
 
 ### 恢复备份
 
-GitLab 也提供了用于恢复备份的 Rake 任务。
+**只能恢复到创建归档时使用的同一 GitLab 版本和发行版。** 以下示例要求备份来自 GitLab CE 19.7.0。请另行恢复原始密钥、配置、SSH 主机密钥和外部对象存储。先在隔离卷中演练。恢复会覆盖目标数据库中的数据。
 
 恢复前，请先停止并移除容器，以免容器名称冲突。
 
@@ -2562,18 +2562,26 @@ docker run --name gitlab -it --rm [OPTIONS] \
 
 所有可用备份会按时间从新到旧排列。选择要恢复的备份后继续操作。
 
-如需在恢复时避免交互，请通过 Rake 任务的 `BACKUP` 参数指定备份的时间戳、日期和版本。
+要指定归档文件，请将文件名去掉 `_gitlab_backup.tar` 后赋给 `BACKUP_ID`，保留完整的时间戳、日期和版本。出现提示时请确认目标。
 
 ```bash
+read -r -p "Backup ID for GitLab CE 19.7.0: " BACKUP_ID
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:restore "BACKUP=${BACKUP_ID:?Enter the backup ID}"
 ```
 
-使用 `docker-compose` 时，可用以下命令执行恢复。
+使用 Docker Compose 时，请停止应用并选择交互式恢复或指定已知 ID。保持 PostgreSQL 和 Redis 运行。
 
 ```bash
-docker compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
-docker compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
+docker compose stop gitlab
+docker compose run --rm gitlab app:rake gitlab:backup:restore
+```
+
+也可以使用已核对的 ID 代替交互式选择。
+
+```bash
+docker compose stop gitlab
+docker compose run --rm gitlab app:rake gitlab:backup:restore "BACKUP=${BACKUP_ID:?Enter the backup ID}"
 ```
 
 ### 备份 SSH 主机密钥

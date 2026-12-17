@@ -53,4 +53,29 @@ done
 ready 36
 [[ $(docker inspect -f '{{.State.StartedAt}}' "$container") == "$before" ]]
 "${compose[@]}" exec -T gitlab curl -fsS http://127.0.0.1/users/sign_in -o /dev/null
+# Check the successful job count on the elected primary. GitLab can namespace
+# the Sidekiq keys. Exclude failures and work recorded before promotion.
+successful_jobs() {
+    local stats processed failed queued_processed queued_failed value
+    stats=$("${compose[@]}" exec -T "$primary" redis-admin --raw mget \
+        stat:processed stat:failed resque:gitlab:stat:processed resque:gitlab:stat:failed)
+    {
+        read -r processed
+        read -r failed || failed=0
+        read -r queued_processed || queued_processed=0
+        read -r queued_failed || queued_failed=0
+    } <<< "$stats"
+    for value in "$processed" "$failed" "$queued_processed" "$queued_failed"; do
+        [[ $value =~ ^[0-9]*$ ]] || return 1
+    done
+    echo "$((processed + queued_processed - failed - queued_failed))"
+}
+baseline=$(successful_jobs)
+for _ in {1..60}; do
+    done_count=$(successful_jobs)
+    if (( done_count > baseline )); then break; fi
+    sleep 3
+done
+(( done_count > baseline ))
+echo "Sidekiq processed jobs after promotion"
 echo "GitLab stayed ready after promotion of $primary without a container restart"

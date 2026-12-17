@@ -26,7 +26,7 @@ docker pull huchengsheng/gitlab:19.7.0
 
 All three releases prepare the GitLab Shell secret before Gitaly starts, preserve existing secrets, keep backup filenames intact and escape Pages domains in NGINX. Legacy Compose examples require an explicit database image. Both registries have verified Linux AMD64 and ARM64 manifests.
 
-**Upgrading from 19.4 to 19.6 requires a stop at 19.5.** Upgrade to `19.5.11`, wait for background migrations to finish, then upgrade to `19.6.4`. [Upgrade guide](DOCKERHUB.md) · [GitLab upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
+**Upgrading from 19.4 to 19.7 requires a stop at 19.5.** Upgrade to `19.5.11`, wait for background migrations to finish, then upgrade to `19.7.0`. [Upgrade guide](DOCKERHUB.md) · [GitLab upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
 
 GitHub Actions builds each patch on native AMD64 and ARM64 runners and checks application startup before publishing the multi-platform tag. [Build and publish workflow](https://github.com/HuChengSheng/docker-gitlab/actions/workflows/publish.yml)
 
@@ -2537,7 +2537,7 @@ docker compose up -d
 
 ### Restoring Backups
 
-GitLab also defines a rake task to restore a backup.
+**Restore only to the exact GitLab version and edition that created the archive.** The examples below require a GitLab CE 19.7.0 backup. Restore the original secrets, configuration, SSH host keys and external object storage separately. Work on isolated volumes first. A restore replaces data in the target database.
 
 Before performing a restore make sure the container is stopped and removed to avoid container name conflicts.
 
@@ -2562,18 +2562,26 @@ docker run --name gitlab -it --rm [OPTIONS] \
 
 The list of all available backups will be displayed in reverse chronological order. Select the backup you want to restore and continue.
 
-To avoid user interaction in the restore operation, specify the timestamp, date and version of the backup using the `BACKUP` argument to the rake task.
+To select a specific archive, set `BACKUP_ID` to its filename without `_gitlab_backup.tar`. Keep the full timestamp, date and version. Confirm the target when prompted.
 
 ```bash
+read -r -p "Backup ID for GitLab CE 19.7.0: " BACKUP_ID
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:restore "BACKUP=${BACKUP_ID:?Enter the backup ID}"
 ```
 
-When using `docker-compose` you may use the following command to execute the restore.
+For Docker Compose, stop the application and choose either interactive selection or a known ID. Keep PostgreSQL and Redis running.
 
 ```bash
-docker compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
-docker compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
+docker compose stop gitlab
+docker compose run --rm gitlab app:rake gitlab:backup:restore
+```
+
+Or use the verified ID instead of interactive selection.
+
+```bash
+docker compose stop gitlab
+docker compose run --rm gitlab app:rake gitlab:backup:restore "BACKUP=${BACKUP_ID:?Enter the backup ID}"
 ```
 
 ### Host Key Backups (ssh)

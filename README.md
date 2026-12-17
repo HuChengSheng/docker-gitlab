@@ -4,12 +4,16 @@
 
 [Release checklist](maintenance/RELEASE.md) · Published versions [19.6.4](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.4) · [19.5.11](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.11) · [19.4.13](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.13)
 
+**[GitLab 19.7.0](https://docs.gitlab.com/releases/19/gitlab-19-7-released/)** is the target for this branch. Check [image releases](https://github.com/HuChengSheng/docker-gitlab/releases) before using the pull commands. Until the tag is published, run `make build` from this checkout for isolated tests. Series 19.4 is retained for historical deployments only.
+
+**Before upgrading**, allow PostgreSQL space for both copied rows and WAL. The [19.7 migration](https://docs.gitlab.com/update/versions/gitlab_19_changes/) `BackfillAllDiffCommitsToPartitioned` scans `merge_request_diff_commits`. Monitor Sidekiq, available space and `migrations.log`. Pause the migration if space runs low. Wait for [background migrations](https://docs.gitlab.com/update/background_migrations/) to finish before advancing. To roll back, restore the original data and secrets with the matching old image. Never attach an older image to an upgraded database.
+
 All three patches address [CVE-2026-151084](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) in image metadata processing. Rails and Workhorse restrict which metadata they copy. The images include GitLab CE’s ExifTool `13.68` and its matching Perl modules. Do not replace them with older versions.
 
 Run GitLab CE on an x86-64 or ARM64 Linux host with the same Docker image tag. This fork of `sameersbn/docker-gitlab` keeps the `/home/git/data` volume, environment variables and `app:start` entrypoint. PostgreSQL and Redis run as separate services. [Docker Hub](https://hub.docker.com/r/huchengsheng/gitlab) · [Quick start](#quick-start)
 
 ```sh
-docker pull huchengsheng/gitlab:19.6.4
+docker pull huchengsheng/gitlab:19.7.0
 ```
 
 ## Published images
@@ -155,17 +159,17 @@ Use Docker Compose 2.30 or later for the database startup hook. Size memory, CPU
 Automated builds of the image are available on [Dockerhub](https://hub.docker.com/r/huchengsheng/gitlab) and is the recommended method of installation.
 
 ```bash
-docker pull huchengsheng/gitlab:19.6.4
+docker pull huchengsheng/gitlab:19.7.0
 ```
 
-To build from source, check out the [19.6.4 tag](https://github.com/HuChengSheng/docker-gitlab/tree/19.6.4) in a separate directory and run `make build`. The `master` branch includes separate development changes. Use the matching tag for a release build.
+To build from source, check out the [19.7.0 tag](https://github.com/HuChengSheng/docker-gitlab/tree/19.7.0) in a separate directory and run `make build`. The `master` branch includes separate development changes. Use the matching tag for a release build.
 
 ## Quick Start
 
-The [Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/docker-compose.yml) starts GitLab, PostgreSQL and Redis. For a new installation, download it into an empty directory. Replace both occurrences of `DB_PASS` with the same strong password and replace every example key below. For an existing installation, retain your keys, database credentials and project name. Back up and review the database and Redis migration notes before starting.
+The [Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/docker-compose.yml) starts GitLab, PostgreSQL and Redis. For a new installation, download it into an empty directory. Replace both occurrences of `DB_PASS` with the same strong password and replace every example key below. For an existing installation, retain your keys, database credentials and project name. Back up and review the database and Redis migration notes before starting.
 
 ```bash
-wget https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.6.4/docker-compose.yml
+wget https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.7.0/docker-compose.yml
 ```
 
 Generate random strings that are at least `64` characters long for each of `GITLAB_SECRETS_OTP_KEY_BASE`, `GITLAB_SECRETS_DB_KEY_BASE`, `GITLAB_SECRETS_SECRET_KEY_BASE`, `GITLAB_SECRETS_ENCRYPTED_SETTINGS_KEY_BASE`. These values are used for the following:
@@ -185,7 +189,7 @@ Also generate random strings that are typically `32` characters long for each of
 
 These values are used for `ActiveRecord::Encryption` encrypted columns. Details can be found under [Active Record Encryption](https://guides.rubyonrails.org/active_record_encryption.html).
 
-Run `docker compose config --images` before starting. A new installation should show `huchengsheng/gitlab:19.6.4`, `huchengsheng/postgresql:18.7` and `huchengsheng/redis:7.4.12`. If they differ, check `GITLAB_IMAGE_VERSION` in the environment and `.env`. For an existing installation follow the [upgrade steps](#upgrading).
+Run `docker compose config --images` before starting. A new installation should show `huchengsheng/gitlab:19.7.0`, `huchengsheng/postgresql:18.7` and `huchengsheng/redis:7.4.12`. If they differ, check `GITLAB_IMAGE_VERSION` in the environment and `.env`. For an existing installation follow the [upgrade steps](#upgrading).
 
 ```bash
 docker compose config --images
@@ -221,7 +225,7 @@ Volumes can be mounted in docker by specifying the `-v` option in the docker run
 ```bash
 docker run --name gitlab -d \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 ### Database
@@ -232,7 +236,7 @@ Use [docker-postgresql](https://github.com/HuChengSheng/docker-postgresql) and [
 | --- | --- | --- | --- |
 | PostgreSQL | `huchengsheng/postgresql:18.7` | `postgresql:5432` | `/var/lib/postgresql` |
 | Redis | `huchengsheng/redis:7.4.12` | `redis:6379` | `/data` |
-| GitLab CE | `huchengsheng/gitlab:19.6.4` | `gitlab:80` | `/home/git/data` |
+| GitLab CE | `huchengsheng/gitlab:19.7.0` | `gitlab:80` | `/home/git/data` |
 
 #### PostgreSQL
 
@@ -278,20 +282,17 @@ Before changing major versions, take a backup, test restoration on a copy and fo
 
 #### Redis Sentinel
 
-For a **new deployment** use Docker Compose 2.30 or later from a `master` checkout of this repository. Check out [docker-redis](https://github.com/HuChengSheng/docker-redis) next to it. Configure GitLab secrets and database credentials first. Use a new project name. The example creates new Redis volumes and does not import data from a standalone server. Back up and migrate existing data separately.
+For a **new deployment** use Docker Compose 2.30 or later from a `19.7` checkout of this repository. Check out [docker-redis](https://github.com/HuChengSheng/docker-redis) next to it. Configure GitLab secrets and database credentials first. Use a new project name. The example creates new Redis volumes and does not import data from a standalone server. Back up and migrate existing data separately.
 
-The commands below generate a local `sentinel-patched.yml` overlay pinned to the published `19.6.4` image by digest. The original overlay pins an older base independently of `GITLAB_IMAGE_VERSION`. This custom build replaces startup scripts. The standard image tests do not cover it. Verify first boot, secret preservation, failover and recovery in isolation before deploying.
+The 19.7 image includes Redis authentication and Sentinel discovery. Use the overlay from the same checkout. Test promotion and restoration on a disposable copy first.
 
 ```sh
 git clone --branch 7.4 https://github.com/HuChengSheng/docker-redis.git ../docker-redis
-sed -E 's|^    image: local/gitlab-sentinel:.*|    image: local/gitlab-sentinel:19.6.4|
-        s|^        FROM huchengsheng/gitlab:.*|        FROM huchengsheng/gitlab:19.6.4@sha256:7b7618d4feb9edb64ee5c64d95e3067b2cd6a71a6e17b8b9b238d79ddddeee89|' \
-  docker-compose.redis-sentinel.yml > sentinel-patched.yml
-docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f sentinel-patched.yml config --quiet
-docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f sentinel-patched.yml up -d --build
+docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f docker-compose.redis-sentinel.yml config --quiet
+docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f docker-compose.redis-sentinel.yml up -d --build
 ```
 
-The overlay builds a local GitLab image from the pinned 19.6.4 release with this checkout's Redis startup code. Keep all three files on subsequent commands. Three Sentinels monitor one primary and two replicas. The startup probe asks Sentinel for the current primary and verifies its role. Rails, Sidekiq and Action Cable receive discovery settings so they can reconnect following promotion. Use a trusted network. A single Docker host cannot survive loss of that host. Redis Cluster is unsupported.
+Keep all three files on subsequent commands. Three Sentinels monitor one primary and two replicas. The startup probe asks Sentinel for the current primary and verifies its role. Rails, Sidekiq and Action Cable receive discovery settings so they can reconnect following promotion. Use a trusted network. A single Docker host cannot survive loss of that host. Redis Cluster is unsupported.
 
 For an external Sentinel group set the following on the GitLab service built with the updated runtime:
 
@@ -313,7 +314,7 @@ Redis runs in its own container. Keep port `6379` private. The default GitLab cl
 
 #### External Redis Server
 
-Set `REDIS_HOST`, `REDIS_PORT` (default `6379`) and `REDIS_DB_NUMBER` (default `0`). The published 19.4.13, 19.5.11 and 19.6.4 images do not include the authenticated client and Sentinel changes from [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13). For those features use the [updated runtime and overlay](https://github.com/HuChengSheng/docker-gitlab/tree/master#redis-sentinel).
+Set `REDIS_HOST`, `REDIS_PORT` (default `6379`) and `REDIS_DB_NUMBER` (default `0`). This series includes the authenticated client and Sentinel changes from [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13). See [Redis Sentinel](#redis-sentinel).
 
 #### Linking to Redis Container
 
@@ -334,7 +335,7 @@ If you are using Gmail then all you need to do is:
 docker run --name gitlab -d \
     --env 'SMTP_USER=USER@gmail.com' --env 'SMTP_PASS=PASSWORD' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 Please refer the [Available Configuration Parameters](#available-configuration-parameters) section for the list of SMTP parameters that can be specified.
@@ -354,7 +355,7 @@ docker run --name gitlab -d \
     --env 'IMAP_USER=USER@gmail.com' --env 'IMAP_PASS=PASSWORD' \
     --env 'GITLAB_INCOMING_EMAIL_ADDRESS=USER+%{key}@gmail.com' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 Please refer the [Available Configuration Parameters](#available-configuration-parameters) section for the list of IMAP parameters that can be specified.
@@ -438,7 +439,7 @@ docker run --name gitlab -d \
     --env 'GITLAB_SSH_PORT=10022' --env 'GITLAB_PORT=10443' \
     --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 In this configuration, any requests made over the plain http protocol will automatically be redirected to use the https protocol. However, this is not optimal when using a load balancer.
@@ -454,7 +455,7 @@ docker run --name gitlab -d \
  --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
  --env 'NGINX_HSTS_MAXAGE=2592000' \
  --volume /srv/docker/gitlab/gitlab:/home/git/data \
- huchengsheng/gitlab:19.6.4
+ huchengsheng/gitlab:19.7.0
 ```
 
 If you want to completely disable HSTS set `NGINX_HSTS_ENABLED` to `false`.
@@ -477,7 +478,7 @@ docker run --name gitlab -d \
     --env 'GITLAB_SSH_PORT=10022' --env 'GITLAB_PORT=443' \
     --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 Again, drop the `--env 'SSL_SELF_SIGNED=true'` option if you are using CA certified SSL certificates.
@@ -525,7 +526,7 @@ Let's assume we want to deploy our application to '/git'. GitLab needs to know t
 docker run --name gitlab -it --rm \
     --env 'GITLAB_RELATIVE_URL_ROOT=/git' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 GitLab will now be accessible at the `/git` path, e.g. `http://www.example.com/git`.
@@ -752,14 +753,14 @@ Also the container processes seem to be executed as the host's user/group `1000`
 ```bash
 docker run --name gitlab -it --rm [options] \
     --env "USERMAP_UID=$(id -u git)" --env "USERMAP_GID=$(id -g git)" \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 When changing this mapping, all files and directories in the mounted data volume `/home/git/data` have to be re-owned by the new ids. This can be achieved automatically using the following command:
 
 ```bash
 docker run --name gitlab -d [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:sanitize
+    huchengsheng/gitlab:19.7.0 app:sanitize
 ```
 
 #### Piwik
@@ -785,7 +786,7 @@ Here is a part of example `docker-compose.yml`:
 ````yml
 services:
   gitlab:
-    image: huchengsheng/gitlab:19.6.4
+    image: huchengsheng/gitlab:19.7.0
     environment:
     - GITLAB_FEATURE_FLAGS_DISABLE_TARGETS=auto_devops_banner_disabled,ci_enable_live_trace
     - GITLAB_FEATURE_FLAGS_ENABLE_TARGETS=git_push_create_all_pipelines,build_service_proxy
@@ -2488,12 +2489,12 @@ and then both docker-compose and Docker Swarm can import them into your gitlab c
 
 On startup, the gitlab container will source env vars from a config file labeled `gitlab-configs`, and then a secrets file labeled `gitlab-secrets` (both mounted in the default locations).
 
-See the example [`contrib/docker-swarm/docker-compose.yml`](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/contrib/docker-swarm/docker-compose.yml) file, and the
+See the example [`contrib/docker-swarm/docker-compose.yml`](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/contrib/docker-swarm/docker-compose.yml) file, and the
 example `gitlab.configs` and `gitlab.secrets` file.
 You may as well choose file names other than the example source files (`gitlab.configs` and `gitlab.secrets`) and update
 the `file: ./gitlab.configs` and `file: ./gitlab.secrets` references accordingly. But do not alter the config
-keys [`gitlab-configs`](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/contrib/docker-swarm/docker-compose.yml#L180) and
-[`gitlab-secrets`](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/contrib/docker-swarm/docker-compose.yml#L184) as they are currently
+keys [`gitlab-configs`](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/contrib/docker-swarm/docker-compose.yml#L180) and
+[`gitlab-secrets`](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/contrib/docker-swarm/docker-compose.yml#L184) as they are currently
 [hardcoded](./assets/runtime/functions#L4-L9) and thus must be kept as in the example.
 
 If you're not using one of these files, then don't include its entry in the docker-compose file.
@@ -2514,7 +2515,7 @@ Execute the rake task to create a backup.
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:create
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:create
 ```
 
 A backup will be created in the backups folder of the [Data Store](#data-store). You can change the location of the backups using the `GITLAB_BACKUP_DIR` configuration parameter.
@@ -2549,14 +2550,14 @@ you need to prepare the database:
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake db:setup
+    huchengsheng/gitlab:19.7.0 app:rake db:setup
 ```
 
 Execute the rake task to restore a backup. Make sure you run the container in interactive mode `-it`.
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:restore
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:restore
 ```
 
 The list of all available backups will be displayed in reverse chronological order. Select the backup you want to restore and continue.
@@ -2565,7 +2566,7 @@ To avoid user interaction in the restore operation, specify the timestamp, date 
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
 ```
 
 When using `docker-compose` you may use the following command to execute the restore.
@@ -2614,7 +2615,7 @@ The `app:rake` command allows you to run gitlab rake tasks. To run a rake task s
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:env:info
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:env:info
 ```
 
 You can also use `docker exec` to run rake tasks on running gitlab instance. For example,
@@ -2627,7 +2628,7 @@ Similarly, to import bare repositories into GitLab project instance
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:import:repos
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:import:repos
 ```
 
 Or
@@ -2658,7 +2659,7 @@ Copy all the **bare** git repositories to the `repositories/` directory of the [
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:import:repos
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:import:repos
 ```
 
 Watch the logs and your repositories should be available into your new gitlab container.
@@ -2667,7 +2668,7 @@ See [Rake Tasks](#rake-tasks) for more information on executing rake tasks.
 Usage when using `docker-compose` can also be found there.
 ### Upgrading
 
-1. Check the [mandatory upgrade stops](https://docs.gitlab.com/update/upgrade_paths/) and [database requirements](https://docs.gitlab.com/install/requirements/). From 19.4 to 19.6, stop at 19.5.11. Complete all background migrations before each next step.
+1. Check the [mandatory upgrade stops](https://docs.gitlab.com/update/upgrade_paths/) and [database requirements](https://docs.gitlab.com/install/requirements/). From 19.4 to 19.7, stop at 19.5.11. Complete all background migrations before each next step.
 2. Back up GitLab with the current version. Save its configuration, encryption keys, PostgreSQL and Redis data separately. Test a restore before replacing containers. Keep the original Compose project and volumes.
 3. Set `GITLAB_IMAGE_VERSION` to the next approved patch. Review the resolved images. Upgrade GitLab separately from database and Redis migrations.
 
@@ -2713,7 +2714,7 @@ You can also set your `docker-compose.yml` [healthcheck](https://docs.docker.com
 ```yml
 services:
   gitlab:
-    image: huchengsheng/gitlab:19.6.4
+    image: huchengsheng/gitlab:19.7.0
     healthcheck:
       test: ["CMD", "/usr/local/sbin/healthcheck"]
       interval: 1m

@@ -1,0 +1,11 @@
+services:
+  gitlab:
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:10080:80"
+      - "127.0.0.1:10022:22"
+    environment:
+      GITLAB_PAGES_ENABLED: "true"
+      GITLAB_PAGES_DOMAIN: pages.example.test
+      GITLAB_BACKUP_SCHEDULE: disable
+      GITLAB_BACKUP_DIR: /home/git/data/backups

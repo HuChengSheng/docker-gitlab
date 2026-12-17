@@ -91,16 +91,28 @@ exec_as_git git config --global receive.advertisePushOptions true
 exec_as_git git config --global advice.detachedHead false
 exec_as_git git config --global --add safe.directory /home/git/gitlab
 
-# shallow clone gitlab-foss
-echo "Cloning gitlab-foss v.${GITLAB_VERSION}..."
-# The CE mirror published the 19.4.12 release commit without a v19.4.12 tag.
-source_ref="refs/tags/v${GITLAB_VERSION}"
-if [[ ${GITLAB_VERSION} == 19.4.12 ]]; then
-  source_ref=e40c5902eb2af5f76044304f40d0244846bb70c8
+# The large shallow fetch can fail under load. Pin the release archive to its
+# verified CE commit and checksum. Keep explicit VERSION overrides working.
+if [[ $GITLAB_VERSION == "19.7.0" ]]; then
+  revision=cbde02dd50b62359386c1c56de7b53d3ca9570e7
+  checksum=c76bd89ab952cdfdecdf2612a8f28f2ddec783f6fcc2450b29105d74d2cc9941
+  archive=$(mktemp)
+  curl -fsSL --retry 2 --output "$archive" \
+    "https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab-foss/repository/archive.tar.gz?sha=$revision&include_lfs_blobs=false"
+  printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check -
+  exec_as_git mkdir -p "$GITLAB_INSTALL_DIR"
+  exec_as_git tar -xzf - --strip-components=1 -C "$GITLAB_INSTALL_DIR" < "$archive"
+  rm -f "$archive"
+  printf '%s\n' "$revision" > "$GITLAB_INSTALL_DIR/REVISION"
+else
+  source_ref="refs/tags/v${GITLAB_VERSION}"
+  if [[ ${GITLAB_VERSION} == 19.4.12 ]]; then
+    source_ref=e40c5902eb2af5f76044304f40d0244846bb70c8
+  fi
+  exec_as_git git init -q "${GITLAB_INSTALL_DIR}"
+  exec_as_git git -C "${GITLAB_INSTALL_DIR}" fetch --depth 1 "${GITLAB_CLONE_URL}" "${source_ref}"
+  exec_as_git git -C "${GITLAB_INSTALL_DIR}" checkout -q --detach FETCH_HEAD
 fi
-exec_as_git git init -q "${GITLAB_INSTALL_DIR}"
-exec_as_git git -C "${GITLAB_INSTALL_DIR}" fetch --depth 1 "${GITLAB_CLONE_URL}" "${source_ref}"
-exec_as_git git -C "${GITLAB_INSTALL_DIR}" checkout -q --detach FETCH_HEAD
 test "$(cat "${GITLAB_INSTALL_DIR}/VERSION")" = "${GITLAB_VERSION}"
 
 find "${GITLAB_BUILD_DIR}/patches/gitlabhq" -name "*.patch" | while read -r patch_file; do
@@ -183,7 +195,8 @@ rm -rf ${GITLAB_GITALY_BUILD_DIR}
 
 # remove go
 go clean --modcache
-rm -rf "${GITLAB_BUILD_DIR}/${go_archive}" "${GOROOT}"
+rm -f "${GITLAB_BUILD_DIR:?}/${go_archive:?}"
+rm -rf "${GOROOT:?}"
 
 # revert `rake gitlab:setup` changes from gitlabhq/gitlabhq@a54af831bae023770bf9b2633cc45ec0d5f5a66a
 exec_as_git sed -i 's/db:reset/db:setup/' ${GITLAB_INSTALL_DIR}/lib/tasks/gitlab/setup.rake

@@ -1,5 +1,11 @@
 # Changelog
 
+## 19.7.0
+
+- Package [GitLab CE 19.7.0](https://docs.gitlab.com/releases/19/gitlab-19-7-released/) with Shell 14.63.0, Gitaly and Pages 19.7.0. Verify the source archive and Yarn 4.18.1. Require Node.js 22.23.0 or newer in the 22.x series.
+- Include [authenticated Redis and Sentinel](https://github.com/HuChengSheng/docker-gitlab/pull/13) directly. Use the matching overlay without a custom GitLab image. Preserve the Shell secret, Pages, backup and Compose safeguards from 19.6.4.
+- Reserve PostgreSQL space for [background migration](https://docs.gitlab.com/update/versions/gitlab_19_changes/) data and WAL. Test restoration with the previous image before upgrading. Keep 19.4 for historical use.
+
 ## December 17, 2026
 
 The following GitLab CE patches are available on Docker Hub and GHCR for Linux AMD64 and ARM64. Each release includes the [December 15 security update](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) for CVE-2026-151084, GitLab CE’s restricted ExifTool 13.68 and a checksum-verified CE source archive.

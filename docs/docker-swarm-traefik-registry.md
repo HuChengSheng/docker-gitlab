@@ -86,7 +86,7 @@ If you get connected to the remote server normally, everything is working correc
 * Download the Docker Compose stack file:
 
 ```bash
-curl -L https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.6.4/docker-compose.swarm.yml -o docker-compose.swarm.yml
+curl -L https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.7.0/docker-compose.swarm.yml -o docker-compose.swarm.yml
 ```
 
 ## Set environment variables

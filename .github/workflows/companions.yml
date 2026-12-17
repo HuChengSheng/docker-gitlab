@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - docker-compose.yml
+      - scripts/test-candidate.sh
+      - scripts/candidate.yml
       - scripts/test-companions.sh
       - .github/workflows/companions.yml
 permissions:
@@ -14,10 +16,17 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
       - name: Check database privileges, persistence and GitLab readiness
-        run: bash scripts/test-companions.sh
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$(cat VERSION)"; then
+            bash scripts/test-companions.sh
+          else
+            bash scripts/test-candidate.sh
+          fi

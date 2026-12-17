@@ -21,10 +21,11 @@ jobs:
             arch: arm64
     name: Redis Sentinel failover (linux/${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 28
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           path: docker-gitlab
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

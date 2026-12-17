@@ -25,8 +25,13 @@ ready() {
     done
     return 1
 }
+# Exercise the exact checkout even before its numeric image exists.
+export GITLAB_IMAGE_VERSION
+GITLAB_IMAGE_VERSION="sentinel-$(git rev-parse HEAD)"
+docker build --build-arg VERSION="$(cat VERSION)" -t "huchengsheng/gitlab:$GITLAB_IMAGE_VERSION" .
 "${compose[@]}" up -d --build
 ready 200
+"${compose[@]}" exec -T gitlab grep -Fx "$(cat VERSION)" /home/git/gitlab/VERSION
 container=$("${compose[@]}" ps -q gitlab)
 before=$(docker inspect -f '{{.State.StartedAt}}' "$container")
 "${compose[@]}" exec -T redis-primary redis-admin set sentinel-test persisted

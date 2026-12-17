@@ -6,14 +6,7 @@ services:
     build:
       context: ../docker-redis
   gitlab:
-    image: local/gitlab-sentinel:19.6.3
-    pull_policy: build
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM huchengsheng/gitlab:19.6.3@sha256:c49ef8eb2a75ec7371e2396c01e44312aef6718530234fbeb94d2cb93e0c0353
-        COPY --chmod=644 assets/runtime/functions /etc/docker-gitlab/runtime/functions
-        COPY --chmod=644 assets/runtime/scripts/redis_config.py /etc/docker-gitlab/runtime/scripts/redis_config.py
+    # The 19.7 image includes authenticated Sentinel discovery.
     # The application probes the elected primary. No fixed Redis node is required.
     depends_on: !override
       postgresql:

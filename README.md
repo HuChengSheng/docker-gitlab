@@ -112,7 +112,7 @@ For other methods to install GitLab please refer to the [Official GitLab Install
 If you find this image useful here's how you can help:
 
 - Send a Pull Request with your awesome new features and bug fixes
-- Be a part of the community and help resolve [Issues](https://github.com/HuChengSheng/docker-gitlab/issues)
+- Help review [pull requests](https://github.com/HuChengSheng/docker-gitlab/pulls).
 - Support the development of this image with a [donation](http://www.damagehead.com/donate/)
 
 ## Team
@@ -138,7 +138,7 @@ Fedora and RHEL/CentOS users should try disabling selinux with `setenforce 0` an
 
 You may also set `DEBUG=true` to enable debugging of the entrypoint script, which could help you pinpoint any configuration issues.
 
-If using the latest docker version and/or disabling selinux does not fix the issue then please file an issue request on the [issues](https://github.com/HuChengSheng/docker-gitlab/issues) page.
+This repository has GitHub Issues disabled. For a reproducible packaging problem, check [existing pull requests](https://github.com/HuChengSheng/docker-gitlab/pulls) and submit a regression test or a fix as a pull request. Remove secrets from commands and logs before sharing them.
 
 In your issue report please make sure you provide the following information:
 

@@ -53,3 +53,13 @@ echo 'PASS template allowlist and Rake argument boundaries'
   if gitlab_prepare_shell_secret 2>/dev/null; then exit 1; fi
 )
 echo 'PASS first-boot Shell secret, restart and custom file protection'
+
+# Render through the production helper. The Pages daemon needs a plain hostname.
+export GITLAB_PAGES_ENABLED=true GITLAB_PAGES_NGINX_PROXY=true GITLAB_PAGES_HTTPS=false
+export GITLAB_PAGES_DOMAIN=pages.example.test
+GITLAB_PAGES_NGINX_CONFIG=$fixture
+cp "$GITLAB_RUNTIME_DIR/config/nginx/gitlab-pages" "$GITLAB_PAGES_NGINX_CONFIG"
+nginx_configure_pages
+grep -Fq 'server_name ~^.*pages\\.example\\.test;' "$fixture"
+[[ $GITLAB_PAGES_DOMAIN == pages.example.test ]]
+echo 'PASS Pages domain escaping stays local to NGINX'

@@ -14,7 +14,7 @@ docker pull huchengsheng/gitlab:19.4.13
 
 本分支默认使用 GitLab CE `19.4.13`。运行 `docker compose config --images` 确认实际选择的镜像。请先检查[必须经过的升级版本](https://docs.gitlab.com/update/upgrade_paths/)和[后台迁移](https://docs.gitlab.com/update/background_migrations/)，再移除过期的 `GITLAB_IMAGE_VERSION` 覆盖设置。
 
-GitLab CE `19.4.13` 包含修复 `CVE-2026-151084` 的 [12 月 15 日紧急补丁](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/)。Rails 和 Workhorse 限制了图像元数据的处理方式。镜像使用配套的 GitLab CE ExifTool 及其 Perl 模块。请在容器内运行 `exiftool -ver`，确认版本至少为 `13.68`。请勿挂载旧版可执行文件覆盖它。本次补丁未新增数据库迁移或必填环境变量。 自定义 Pages 双向 TLS 时，请在配置文件中仅设置一次 `tls-client-auth-domains`，用逗号分隔有效主机名，或在命令行多次指定该参数。请分别在有、无客户端证书时测试原始 Host。匹配时忽略大小写。
+GitLab CE `19.4.13` 包含修复 `CVE-2026-151084` 的 [12 月 15 日紧急补丁](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/)。Rails 和 Workhorse 限制了图像元数据的处理方式。镜像使用配套的 GitLab CE ExifTool 及其 Perl 模块。请在容器内运行 `exiftool -ver`，确认版本至少为 `13.68`。请勿挂载旧版可执行文件覆盖它。本次补丁未新增数据库迁移或必填环境变量。默认构建会核对官方 CE 源码归档的提交和 SHA-256 摘要。若校验失败，请先核实上游发布内容，不要绕过校验。 自定义 Pages 双向 TLS 时，请在配置文件中仅设置一次 `tls-client-auth-domains`，用逗号分隔有效主机名，或在命令行多次指定该参数。请分别在有、无客户端证书时测试原始 Host。匹配时忽略大小写。
 
 ## 上游安全补丁
 

@@ -293,7 +293,7 @@ Execute the rake task with a removeable container.
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:backup:create
+    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:create
 ```
 
 ### Restoring Backups
@@ -310,7 +310,7 @@ Execute the rake task to restore a backup. Make sure you run the container in in
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:backup:restore
+    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:restore
 ```
 
 The list of all available backups will be displayed in reverse chronological order. Select the backup you want to restore and continue.
@@ -319,7 +319,7 @@ To avoid user interaction in the restore operation, specify the timestamp of the
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.3 app:rake gitlab:backup:restore BACKUP=1417624827
+    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:restore BACKUP=1417624827
 ```
 
 ## Upgrading from an existing GitLab installation
@@ -366,7 +366,7 @@ docker run --name gitlab -d [PREVIOUS_OPTIONS] \
 --env 'GITLAB_REGISTRY_CERT_PATH=/certs/registry-auth.crt' \
 --env 'GITLAB_REGISTRY_KEY_PATH=/certs/registry-auth.key' \
 --link registry:registry \
-huchengsheng/gitlab:19.6.3
+huchengsheng/gitlab:19.6.4
 ```
 
 [storage-config]: https://docs.docker.com/registry/configuration/#storage

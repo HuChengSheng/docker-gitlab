@@ -2,27 +2,32 @@
 
 [README](README.md) | [中文文档](README_zh.md)
 
-[发布检查清单](maintenance/RELEASE.md) · 已发布版本 [19.6.4](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.4) · [19.5.11](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.11) · [19.4.13](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.13)
+[发布检查清单](maintenance/RELEASE.md) · 已发布版本 [19.7.0](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.7.0) · [19.6.4](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.4) · [19.5.11](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.11) · [19.4.13](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.13)
 
-这三个补丁均修复了图像元数据处理漏洞 [CVE-2026-151084](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/)。Rails 和 Workhorse 限制复制的元数据，镜像随附 GitLab CE 的 ExifTool `13.68` 及其配套 Perl 模块。请勿用旧版工具或模块覆盖它们。
+**[GitLab CE 19.7.0](https://docs.gitlab.com/releases/19/gitlab-19-7-released/)** 支持 Redis 认证与 Sentinel 服务发现。请使用对应发布标签中的 Compose 文件。`master` 上的文件是开发示例，可能仍会选择较旧的镜像。19.4 系列仅为历史部署保留。
+
+**升级前**，请为 PostgreSQL 的数据副本和 WAL 同时预留空间。[19.7 的迁移任务](https://docs.gitlab.com/update/versions/gitlab_19_changes/) `BackfillAllDiffCommitsToPartitioned` 会扫描 `merge_request_diff_commits`。请监控 Sidekiq、剩余空间和 `migrations.log`。若空间不足，请暂停迁移。等[后台迁移](https://docs.gitlab.com/update/background_migrations/)全部结束后再继续升级。回滚时，使用对应的旧版镜像恢复原始数据和密钥。切勿将旧版镜像连接到已升级的数据库。 请通过可能限制握手大小的代理和防火墙测试 Go 组件的 TLS 连接。
+
+这四个版本均修复了图像元数据处理漏洞 [CVE-2026-151084](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/)。Rails 和 Workhorse 限制复制的元数据，镜像随附 GitLab CE 的 ExifTool `13.68` 及其配套 Perl 模块。请勿用旧版工具或模块覆盖它们。
 
 同一个 Docker 镜像标签可在 x86-64 和 ARM64 Linux 主机上运行 GitLab CE。本项目基于 `sameersbn/docker-gitlab`，保留了 `/home/git/data` 数据卷、原有环境变量及 `app:start` 入口。PostgreSQL 和 Redis 分别作为独立服务运行。[Docker Hub](https://hub.docker.com/r/huchengsheng/gitlab) · [快速开始](#快速开始)
 
 ```sh
-docker pull huchengsheng/gitlab:19.6.4
+docker pull huchengsheng/gitlab:19.7.0
 ```
 
 ## 已发布的镜像
 
 | 维护系列 | 已验证的补丁标签 | 已发布的修复 | 原生双架构测试 |
 | --- | --- | --- | --- |
+| `19.7` | `19.7.0` | [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13) | [恢复与故障切换](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/maintenance/reports/19.7/19.7.0.md) |
 | `19.6` | `19.6.4` | [PR #4](https://github.com/HuChengSheng/docker-gitlab/pull/4) | [备份与恢复](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/maintenance/reports/19.6/19.6.4.md) |
 | `19.5` | `19.5.11` | [PR #3](https://github.com/HuChengSheng/docker-gitlab/pull/3) | [备份与恢复](https://github.com/HuChengSheng/docker-gitlab/blob/19.5.11/maintenance/reports/19.5/19.5.11.md) |
 | `19.4` | `19.4.13` | [PR #2](https://github.com/HuChengSheng/docker-gitlab/pull/2) | [备份与恢复](https://github.com/HuChengSheng/docker-gitlab/blob/19.4.13/maintenance/reports/19.4/19.4.13.md) |
 
-以上三个版本均在 Gitaly 启动前准备 GitLab Shell 密钥并保留已有密钥，按原文件名处理备份，在 NGINX 配置中转义 Pages 域名。旧版 Compose 示例要求显式指定数据库镜像。两个镜像仓库均已验证 Linux AMD64 和 ARM64 清单。
+以上四个版本均在 Gitaly 启动前准备 GitLab Shell 密钥并保留已有密钥，按原文件名处理备份，在 NGINX 配置中转义 Pages 域名。旧版 Compose 示例要求显式指定数据库镜像。两个镜像仓库均已验证 Linux AMD64 和 ARM64 清单。
 
-**从 19.4 升级到 19.6 必须先经过 19.5。** 请先升级到 `19.5.11`，等待后台迁移完成后再升级到 `19.6.4`。[升级指南](DOCKERHUB.md) · [GitLab 升级路径](https://docs.gitlab.com/update/upgrade_paths/)
+**从 19.4 升级到 19.7 必须先经过 19.5。** 请先升级到 `19.5.11`，等待后台迁移完成后再升级到 `19.7.0`。[升级指南](DOCKERHUB.md) · [GitLab 升级路径](https://docs.gitlab.com/update/upgrade_paths/)
 
 GitHub Actions 在原生 AMD64 和 ARM64 运行器上分别构建每个补丁版本，检查应用能否正常启动后再发布多架构标签。[构建和发布工作流](https://github.com/HuChengSheng/docker-gitlab/actions/workflows/publish.yml)
 
@@ -155,17 +160,17 @@ Fedora 和 RHEL/CentOS 用户可以在隔离测试环境中用 `setenforce 0` �
 推荐从 [Docker Hub](https://hub.docker.com/r/huchengsheng/gitlab) 安装自动构建的镜像。
 
 ```bash
-docker pull huchengsheng/gitlab:19.6.4
+docker pull huchengsheng/gitlab:19.7.0
 ```
 
-如需自行构建，请在独立目录检出 [19.6.4 标签](https://github.com/HuChengSheng/docker-gitlab/tree/19.6.4)，再运行 `make build`。`master` 包含独立开发的功能，构建发布版本时请使用对应的标签。
+如需自行构建，请在独立目录检出 [19.7.0 标签](https://github.com/HuChengSheng/docker-gitlab/tree/19.7.0)，再运行 `make build`。`master` 包含独立开发的功能，构建发布版本时请使用对应的标签。
 
 ## 快速开始
 
-[Compose 文件](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/docker-compose.yml) 会启动 GitLab、PostgreSQL 和 Redis。全新部署时将文件下载到空目录。将两处 `DB_PASS` 改为相同的强密码，并替换下列全部示例密钥。已有部署须保留原有密钥、数据库凭证和项目名称，先备份并阅读数据库与 Redis 迁移说明，再启动服务。
+[Compose 文件](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/docker-compose.yml) 会启动 GitLab、PostgreSQL 和 Redis。全新部署时将文件下载到空目录。将两处 `DB_PASS` 改为相同的强密码，并替换下列全部示例密钥。已有部署须保留原有密钥、数据库凭证和项目名称，先备份并阅读数据库与 Redis 迁移说明，再启动服务。
 
 ```bash
-wget https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.6.4/docker-compose.yml
+wget https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.7.0/docker-compose.yml
 ```
 
 为以下每个变量分别生成长度至少为 `64` 个字符的随机字符串。各变量为 `GITLAB_SECRETS_OTP_KEY_BASE`、`GITLAB_SECRETS_DB_KEY_BASE`、`GITLAB_SECRETS_SECRET_KEY_BASE`、`GITLAB_SECRETS_ENCRYPTED_SETTINGS_KEY_BASE`，用途如下。
@@ -185,7 +190,7 @@ wget https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.6.4/docker-
 
 这些值用于 `ActiveRecord::Encryption` 加密列。详情见 [Active Record 加密指南](https://guides.rubyonrails.org/active_record_encryption.html)。
 
-启动前运行 `docker compose config --images`。全新部署应显示 `huchengsheng/gitlab:19.6.4`、`huchengsheng/postgresql:18.7` 和 `huchengsheng/redis:7.4.12`。若版本不符，请先检查环境和 `.env` 中的 `GITLAB_IMAGE_VERSION`。已有部署请按[升级步骤](#升级)操作。
+启动前运行 `docker compose config --images`。全新部署应显示 `huchengsheng/gitlab:19.7.0`、`huchengsheng/postgresql:18.7` 和 `huchengsheng/redis:7.4.12`。若版本不符，请先检查环境和 `.env` 中的 `GITLAB_IMAGE_VERSION`。已有部署请按[升级步骤](#升级)操作。
 
 ```bash
 docker compose config --images
@@ -221,7 +226,7 @@ sudo chcon -Rt svirt_sandbox_file_t /srv/docker/gitlab/gitlab
 ```bash
 docker run --name gitlab -d \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 ### 数据库
@@ -232,7 +237,7 @@ docker run --name gitlab -d \
 | --- | --- | --- | --- |
 | PostgreSQL | `huchengsheng/postgresql:18.7` | `postgresql:5432` | `/var/lib/postgresql` |
 | Redis | `huchengsheng/redis:7.4.12` | `redis:6379` | `/data` |
-| GitLab CE | `huchengsheng/gitlab:19.6.4` | `gitlab:80` | `/home/git/data` |
+| GitLab CE | `huchengsheng/gitlab:19.7.0` | `gitlab:80` | `/home/git/data` |
 
 #### PostgreSQL
 
@@ -278,20 +283,17 @@ Keycloak、Registry 和两个 Swarm 示例均须显式设置 `GITLAB_POSTGRESQL_
 
 #### Redis Sentinel
 
-**全新部署**请使用 Docker Compose 2.30 或更新版本，在本仓库的 `master` 检出目录中操作。将 [docker-redis](https://github.com/HuChengSheng/docker-redis) 放在相邻目录。先配置 GitLab 密钥和数据库凭据，再使用新项目名启动。该示例创建新的 Redis 卷，不会自动导入单机数据。已有数据请单独备份和迁移。
+**全新部署**请使用 Docker Compose 2.30 或更新版本，在本仓库的 `19.7.0` 检出目录中操作。将 [docker-redis](https://github.com/HuChengSheng/docker-redis) 放在相邻目录。先配置 GitLab 密钥和数据库凭据，再使用新项目名启动。该示例创建新的 Redis 卷，不会自动导入单机数据。已有数据请单独备份和迁移。
 
-以下命令会生成本地覆盖文件 `sentinel-patched.yml`，按摘要固定使用已发布的 `19.6.4` 基础镜像。原覆盖文件单独锁定了旧的基础镜像，修改 `GITLAB_IMAGE_VERSION` 无法更新它。该自定义构建会替换启动脚本，不能沿用标准镜像的测试结论。上线前请在隔离环境中验证首次启动、密钥保留、故障切换和备份恢复。
+`19.7.0` 镜像已包含 Redis 认证与 Sentinel 服务发现。`19.6.4`、`19.5.11` 和 `19.4.13` 镜像均不包含这两项功能。请使用同一份代码中的叠加配置，先在可丢弃的副本上测试主从切换和恢复。 启动示例前，请在仅自己可读的 `.env` 文件中设置 `REDIS_PASSWORD`。
 
 ```sh
-git clone --branch 7.4 https://github.com/HuChengSheng/docker-redis.git ../docker-redis
-sed -E 's|^    image: local/gitlab-sentinel:.*|    image: local/gitlab-sentinel:19.6.4|
-        s|^        FROM huchengsheng/gitlab:.*|        FROM huchengsheng/gitlab:19.6.4@sha256:7b7618d4feb9edb64ee5c64d95e3067b2cd6a71a6e17b8b9b238d79ddddeee89|' \
-  docker-compose.redis-sentinel.yml > sentinel-patched.yml
-docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f sentinel-patched.yml config --quiet
-docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f sentinel-patched.yml up -d --build
+git clone --branch 7.4.12 https://github.com/HuChengSheng/docker-redis.git ../docker-redis
+docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f docker-compose.redis-sentinel.yml config --quiet
+docker compose -p gitlab-ha -f docker-compose.yml -f ../docker-redis/docker-compose.sentinel.yml -f docker-compose.redis-sentinel.yml up -d --build
 ```
 
-覆盖文件在锁定的 GitLab 19.6.4 镜像上加入本仓库的 Redis 启动脚本，构建本地 GitLab 镜像。后续命令请继续使用这三个文件。三个哨兵监控一主两从。启动时会向哨兵查询当前主节点并检查角色。Rails、Sidekiq 和 Action Cable 都会获得哨兵配置，可在主节点切换后重新连接。请使用可信内网。单台 Docker 主机宕机时，这套部署也会中断。GitLab 不支持 Redis Cluster。
+后续命令请继续使用这三个文件。三个哨兵监控一主两从。启动时会向哨兵查询当前主节点并检查角色。Rails、Sidekiq 和 Action Cable 都会获得哨兵配置，可在主节点切换后重新连接。请使用可信内网。单台 Docker 主机宕机时，这套部署也会中断。GitLab 不支持 Redis Cluster。
 
 如使用外部哨兵组，请在包含新版启动脚本的 GitLab 服务上配置以下变量。
 
@@ -313,7 +315,7 @@ Redis 在独立容器中运行。请勿对外开放 `6379` 端口。默认 GitLa
 
 #### 外部 Redis 服务器
 
-设置 `REDIS_HOST`、`REDIS_PORT`（默认 `6379`）和 `REDIS_DB_NUMBER`（默认 `0`）。已发布的 19.4.13、19.5.11 和 19.6.4 镜像尚未包含 [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13) 的认证客户端与 Sentinel 改动。如需这些功能，请使用[更新后的运行脚本和叠加配置](https://github.com/HuChengSheng/docker-gitlab/tree/master#redis-sentinel)。
+设置 `REDIS_HOST`、`REDIS_PORT`（默认 `6379`）和 `REDIS_DB_NUMBER`（默认 `0`）。`19.7` 系列已包含 [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13) 的认证客户端和 Sentinel 改动。请参阅 [Redis Sentinel](#redis-sentinel)。
 
 #### 连接 Redis 容器
 
@@ -334,7 +336,7 @@ docker compose exec -T redis redis-cli CONFIG GET dir appendonly maxmemory-polic
 docker run --name gitlab -d \
     --env 'SMTP_USER=USER@gmail.com' --env 'SMTP_PASS=PASSWORD' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 完整的 SMTP 参数列表见[可用配置参数](#可用配置参数)。
@@ -354,7 +356,7 @@ docker run --name gitlab -d \
     --env 'IMAP_USER=USER@gmail.com' --env 'IMAP_PASS=PASSWORD' \
     --env 'GITLAB_INCOMING_EMAIL_ADDRESS=USER+%{key}@gmail.com' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 完整的 IMAP 参数列表见[可用配置参数](#可用配置参数)。
@@ -438,7 +440,7 @@ docker run --name gitlab -d \
     --env 'GITLAB_SSH_PORT=10022' --env 'GITLAB_PORT=10443' \
     --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 此配置会自动把所有明文 HTTP 请求重定向到 HTTPS。在负载均衡器后部署时，应采用下节的配置。
@@ -454,7 +456,7 @@ docker run --name gitlab -d \
  --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
  --env 'NGINX_HSTS_MAXAGE=2592000' \
  --volume /srv/docker/gitlab/gitlab:/home/git/data \
- huchengsheng/gitlab:19.6.4
+ huchengsheng/gitlab:19.7.0
 ```
 
 若要完全关闭 HSTS，请将 `NGINX_HSTS_ENABLED` 设为 `false`。
@@ -477,7 +479,7 @@ docker run --name gitlab -d \
     --env 'GITLAB_SSH_PORT=10022' --env 'GITLAB_PORT=443' \
     --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 如果使用 CA 签发的 SSL 证书，请去掉 `--env 'SSL_SELF_SIGNED=true'` 选项。
@@ -525,7 +527,7 @@ GitLab 默认在站点根路径（/）运行。本节说明如何改为部署到
 docker run --name gitlab -it --rm \
     --env 'GITLAB_RELATIVE_URL_ROOT=/git' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 现在可以通过 `/git` 路径访问 GitLab，例如 `http://www.example.com/git`。
@@ -752,14 +754,14 @@ GitLab Pages 通过 GitLab OAuth 模块实现访问控制。
 ```bash
 docker run --name gitlab -it --rm [options] \
     --env "USERMAP_UID=$(id -u git)" --env "USERMAP_GID=$(id -g git)" \
-    huchengsheng/gitlab:19.6.4
+    huchengsheng/gitlab:19.7.0
 ```
 
 更改映射后，挂载的数据卷 `/home/git/data` 内所有文件和目录的所有者和所属组都必须改为新 ID。以下命令可自动完成此操作。
 
 ```bash
 docker run --name gitlab -d [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:sanitize
+    huchengsheng/gitlab:19.7.0 app:sanitize
 ```
 
 #### Piwik
@@ -785,7 +787,7 @@ GitLab 利用功能开关提前部署开发中的功能，再逐步向用户开�
 ````yml
 services:
   gitlab:
-    image: huchengsheng/gitlab:19.6.4
+    image: huchengsheng/gitlab:19.7.0
     environment:
     - GITLAB_FEATURE_FLAGS_DISABLE_TARGETS=auto_devops_banner_disabled,ci_enable_live_trace
     - GITLAB_FEATURE_FLAGS_ENABLE_TARGETS=git_push_create_all_pipelines,build_service_proxy
@@ -2488,12 +2490,12 @@ Sentry 环境，默认为 `production`。
 
 GitLab 容器启动时，先从名为 `gitlab-configs` 的配置文件加载环境变量，再读取名为 `gitlab-secrets` 的密钥文件。两者均挂载到默认位置。
 
-请参阅示例文件 [`contrib/docker-swarm/docker-compose.yml`](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/contrib/docker-swarm/docker-compose.yml)，
+请参阅示例文件 [`contrib/docker-swarm/docker-compose.yml`](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/contrib/docker-swarm/docker-compose.yml)，
 以及配套的 `gitlab.configs` 和 `gitlab.secrets` 示例。
 源文件名可以不同于示例中的 `gitlab.configs` 和 `gitlab.secrets`，但要同步更新
 `file: ./gitlab.configs` 和 `file: ./gitlab.secrets` 中的引用。请勿修改配置中使用的
-键名 [`gitlab-configs`](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/contrib/docker-swarm/docker-compose.yml#L180) 和
-[`gitlab-secrets`](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/contrib/docker-swarm/docker-compose.yml#L184)。这两个名称已经
+键名 [`gitlab-configs`](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/contrib/docker-swarm/docker-compose.yml#L180) 和
+[`gitlab-secrets`](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/contrib/docker-swarm/docker-compose.yml#L184)。这两个名称已经
 [写入脚本](./assets/runtime/functions#L4-L9)，必须与示例一致。
 
 如果不使用其中某个文件，请从 docker-compose 文件中移除对应条目。
@@ -2514,7 +2516,7 @@ docker stop gitlab && docker rm gitlab
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:create
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:create
 ```
 
 备份会保存在[数据存储](#数据存储)的 backups 目录中。可以通过 `GITLAB_BACKUP_DIR` 修改备份位置。
@@ -2536,7 +2538,7 @@ docker compose up -d
 
 ### 恢复备份
 
-GitLab 也提供了用于恢复备份的 Rake 任务。
+**只能恢复到创建归档时使用的同一 GitLab 版本和发行版。** 以下示例要求备份来自 GitLab CE 19.7.0。请另行恢复原始密钥、配置、SSH 主机密钥和外部对象存储。先在隔离卷中演练。恢复会覆盖目标数据库中的数据。
 
 恢复前，请先停止并移除容器，以免容器名称冲突。
 
@@ -2549,30 +2551,38 @@ docker stop gitlab && docker rm gitlab
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake db:setup
+    huchengsheng/gitlab:19.7.0 app:rake db:setup
 ```
 
 执行以下 Rake 任务恢复备份。请确保使用交互模式 `-it` 运行容器。
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:restore
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:restore
 ```
 
 所有可用备份会按时间从新到旧排列。选择要恢复的备份后继续操作。
 
-如需在恢复时避免交互，请通过 Rake 任务的 `BACKUP` 参数指定备份的时间戳、日期和版本。
+要指定归档文件，请将文件名去掉 `_gitlab_backup.tar` 后赋给 `BACKUP_ID`，保留完整的时间戳、日期和版本。出现提示时请确认目标。
 
 ```bash
+read -r -p "Backup ID for GitLab CE 19.7.0: " BACKUP_ID
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:backup:restore "BACKUP=${BACKUP_ID:?Enter the backup ID}"
 ```
 
-使用 `docker-compose` 时，可用以下命令执行恢复。
+使用 Docker Compose 时，请停止应用并选择交互式恢复或指定已知 ID。保持 PostgreSQL 和 Redis 运行。
 
 ```bash
-docker compose run --rm gitlab app:rake gitlab:backup:restore # List available backups
-docker compose run --rm gitlab app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.10.0 # Choose to restore from 1515629493
+docker compose stop gitlab
+docker compose run --rm gitlab app:rake gitlab:backup:restore
+```
+
+也可以使用已核对的 ID 代替交互式选择。
+
+```bash
+docker compose stop gitlab
+docker compose run --rm gitlab app:rake gitlab:backup:restore "BACKUP=${BACKUP_ID:?Enter the backup ID}"
 ```
 
 ### 备份 SSH 主机密钥
@@ -2614,7 +2624,7 @@ GitLab 的常规备份流程不包含 SSH 密钥。
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:env:info
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:env:info
 ```
 
 还可以使用 `docker exec` 在运行中的 GitLab 实例上执行 Rake 任务。例如，运行以下命令。
@@ -2627,7 +2637,7 @@ docker exec --user git -it gitlab bundle exec rake gitlab:env:info RAILS_ENV=pro
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:import:repos
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:import:repos
 ```
 
 或者使用以下命令。
@@ -2658,7 +2668,7 @@ docker compose exec gitlab sudo -HEu git bundle exec rake gitlab:import:repos RA
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.6.4 app:rake gitlab:import:repos
+    huchengsheng/gitlab:19.7.0 app:rake gitlab:import:repos
 ```
 
 观察日志。导入完成后，就能在新的 GitLab 容器中访问这些仓库。
@@ -2667,7 +2677,7 @@ docker run --name gitlab -it --rm [OPTIONS] \
 该节还介绍了使用 `docker-compose` 时的操作方法。
 ### 升级
 
-1. 核对[必须经过的升级版本](https://docs.gitlab.com/update/upgrade_paths/)和[数据库要求](https://docs.gitlab.com/install/requirements/)。从 19.4 升至 19.6 时，须先升级到 19.5.11。每一步都要等后台迁移全部结束。
+1. 核对[必须经过的升级版本](https://docs.gitlab.com/update/upgrade_paths/)和[数据库要求](https://docs.gitlab.com/install/requirements/)。从 19.4 升至 19.7 时，须先升级到 19.5.11。每一步都要等后台迁移全部结束。
 2. 用当前版本备份 GitLab。单独保存配置、加密密钥、PostgreSQL 与 Redis 数据。替换容器前先验证恢复，并保留原 Compose 项目和数据卷。
 3. 将 `GITLAB_IMAGE_VERSION` 设为下一步确认可用的补丁版本。核对解析后的镜像。GitLab 升级、数据库迁移和 Redis 迁移应分别进行。
 
@@ -2713,7 +2723,7 @@ curl 'https://gitlab.example.com/-/liveness'
 ```yml
 services:
   gitlab:
-    image: huchengsheng/gitlab:19.6.4
+    image: huchengsheng/gitlab:19.7.0
     healthcheck:
       test: ["CMD", "/usr/local/sbin/healthcheck"]
       interval: 1m

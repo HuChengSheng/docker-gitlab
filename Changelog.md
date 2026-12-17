@@ -19,6 +19,18 @@ The Redis authentication and Sentinel changes in [PR #13](https://github.com/HuC
 
 For GitLab application changes, see the [upstream changelog](https://gitlab.com/gitlab-org/gitlab-foss/-/blob/master/CHANGELOG.md).
 
+## December 10, 2026
+
+These initial Linux AMD64 and ARM64 images package the [December 9 GitLab CE patches](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-3-released/). They retain `app:start`, existing environment variables and the `/home/git/data` volume.
+
+| Image release | Integration review | Superseded by |
+| --- | --- | --- |
+| [19.6.3](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.3) | [Series 19.6](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/maintenance/reports/19.6/19.6.3.md) | `19.6.4` |
+| [19.5.10](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.10) | [Series 19.5](https://github.com/HuChengSheng/docker-gitlab/blob/19.5.11/maintenance/reports/19.5/19.5.10.md) | `19.5.11` |
+| [19.4.12](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.12) | [Series 19.4](https://github.com/HuChengSheng/docker-gitlab/blob/19.4.13/maintenance/reports/19.4/19.4.12.md) | `19.4.13` |
+
+These tags predate the December 15 security update and the Shell secret, backup, Pages and Compose fixes above. Update within your series first. Preserve the original secrets, verify a backup and follow the [required upgrade stops](https://docs.gitlab.com/update/upgrade_paths/) before changing series.
+
 ## 18.4.1
 
 - gitlab: upgrade CE to v18.4.1

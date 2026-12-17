@@ -1,9 +1,12 @@
 # Changelog
 
-**Unreleased changes since 19.5.10**
+## 19.5.11
+
+- Apply the [GitLab security patch](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) for CVE-2026-151084. Use the matching CE image’s restricted ExifTool and modules and check the minimum version at build time.
+- Test unpublished images on isolated volumes, including restart, Pages, backup and recovery.
 - Prepare the Shell secret link before Gitaly starts so an empty database can pass the initial GitLab setup check.
 - Add a single-platform OCI build path for overlay workers. Preserve literal backup names, Pages domains and explicit template arguments.
-- Pin application examples to 19.5.10 and require an explicit compatible database image in legacy Compose examples to prevent accidental major upgrades.
+- Pin application examples to 19.5.11 and require an explicit compatible database image in legacy Compose examples to prevent accidental major upgrades.
 
 This file only reflects the changes that are made in this image. Please refer to the upstream GitLab [CHANGELOG](https://gitlab.com/gitlab-org/gitlab-foss/blob/master/CHANGELOG.md) for the list of changes in GitLab.
 

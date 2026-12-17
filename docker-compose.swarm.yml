@@ -64,7 +64,7 @@ services:
       - traefik-public
 
   gitlab:
-    image: huchengsheng/gitlab:19.5.10
+    image: huchengsheng/gitlab:19.5.11
     depends_on:
       - redis
       - postgresql

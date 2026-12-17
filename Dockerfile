@@ -1,4 +1,4 @@
-ARG VERSION=19.5.10
+ARG VERSION=19.5.11
 FROM gitlab/gitlab-ce:${VERSION}-ce.0 AS release
 FROM ubuntu:noble-20261120.1
 ARG VERSION
@@ -53,7 +53,7 @@ RUN set -ex && \
       libpq5 zlib1g libyaml-dev libssl-dev libgdbm-dev libre2-dev \
       libreadline-dev libncurses5-dev libffi-dev curl openssh-server libxml2-dev libxslt-dev \
       libcurl4-openssl-dev libicu-dev libkrb5-dev rsync python3-docutils pkg-config cmake \
-      tzdata unzip libimage-exiftool-perl libmagic1 \
+      tzdata unzip perl libmagic1 \
  && update-locale LANG=C.UTF-8 LC_MESSAGES=POSIX \
  && locale-gen en_US.UTF-8 \
  && DEBIAN_FRONTEND=noninteractive dpkg-reconfigure locales \
@@ -62,6 +62,11 @@ RUN set -ex && \
 COPY assets/build/ ${GITLAB_BUILD_DIR}/
 RUN --mount=type=bind,from=release,source=/opt/gitlab/embedded/service/gitlab-rails,target=/release-rails \
     bash ${GITLAB_BUILD_DIR}/install.sh
+
+# Keep GitLab's restricted ExifTool and its Perl modules together (CVE-2026-151084).
+COPY --from=release /opt/gitlab/embedded/lib/exiftool-perl/ /opt/gitlab/embedded/lib/exiftool-perl/
+COPY --from=release /opt/gitlab/embedded/bin/exiftool /usr/bin/exiftool
+RUN dpkg --compare-versions "$(exiftool -ver)" ge 13.68
 
 COPY assets/runtime/ ${GITLAB_RUNTIME_DIR}/
 COPY entrypoint.sh /sbin/entrypoint.sh

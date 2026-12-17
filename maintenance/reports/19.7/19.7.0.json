@@ -1,14 +1,14 @@
 {
   "version": "19.7.0",
   "previous": "",
-  "tested_commit": "6356e790a6a130d9d18507e11788130adf2a3d89",
+  "tested_commit": "869f7c3c7a4cee8c8ddab8d3498043cf4663b06d",
   "platforms": {
     "arm64": {
       "mode": "native",
-      "job": "https://github.com/HuChengSheng/docker-gitlab/actions/runs/50151934112/job/154651616554",
-      "image": "sha256:6fe5dd00d5d5dd76ba04f40e6efa6dad52c7ff8181b73bf3cfe7a677cc01b164",
-      "digest": "sha256:bd3a1ffcfdfbbe6fa04b1b5e4effc38d52ccce46ba97abd86a4e235582db1251",
-      "backup_id": "1797540843_2026_12_18_19.7.0",
+      "job": "https://github.com/HuChengSheng/docker-gitlab/actions/runs/50160587492/job/154682127208",
+      "image": "sha256:33780b840d3f55ec9cedf09414efcad1c350b43e81384bbc909c75b35bf51e9a",
+      "digest": "sha256:dc95206ff4f4a2f8b1be102e8eac12d6c1263670ce3ed82d884df073f12d4646",
+      "backup_id": "1797543493_2026_12_18_19.7.0",
       "build": "pass",
       "startup": "pass",
       "version": "pass",
@@ -27,14 +27,14 @@
       "shell_secret": "pass",
       "pages": "pass",
       "sentinel": "pass",
-      "sentinel_job": "https://github.com/HuChengSheng/docker-gitlab/actions/runs/50151933947/job/154651615676"
+      "sentinel_job": "https://github.com/HuChengSheng/docker-gitlab/actions/runs/50160587027/job/154682124670"
     },
     "amd64": {
       "mode": "native",
-      "job": "https://github.com/HuChengSheng/docker-gitlab/actions/runs/50151934112/job/154651615895",
-      "image": "sha256:cade9c8a13e5d3348982dab2807edcfba9ee0bacae78268e849aaff5884cad00",
-      "digest": "sha256:3f34a399d5b992f2271d65108d3b8fe863f72ce1410668f2172d01c7d40c0cec",
-      "backup_id": "1797541271_2026_12_18_19.7.0",
+      "job": "https://github.com/HuChengSheng/docker-gitlab/actions/runs/50160587492/job/154682126348",
+      "image": "sha256:7a1bb943caff8d6be141030dfd895d62213e32b8ba279c4b3fbbb38af6278581",
+      "digest": "sha256:9eb7c8ce50a76dd9785cea4522d376adb12ea0932236b38bfefeebcd72a309a6",
+      "backup_id": "1797543734_2026_12_18_19.7.0",
       "build": "pass",
       "startup": "pass",
       "version": "pass",
@@ -53,7 +53,7 @@
       "shell_secret": "pass",
       "pages": "pass",
       "sentinel": "pass",
-      "sentinel_job": "https://github.com/HuChengSheng/docker-gitlab/actions/runs/50151933947/job/154651615147"
+      "sentinel_job": "https://github.com/HuChengSheng/docker-gitlab/actions/runs/50160587027/job/154682124910"
     }
   },
   "static": "pass",

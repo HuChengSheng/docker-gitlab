@@ -2,27 +2,29 @@
 
 [README](README.md) | [中文文档](README_zh.md)
 
-[Release 19.4.12](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.12) · [Release checklist](maintenance/RELEASE.md)
+[Image releases](https://github.com/HuChengSheng/docker-gitlab/releases) · [Release checklist](maintenance/RELEASE.md)
 
-The published `19.4.12` image predates the first-boot Shell secret handling and safer backup and Compose settings in [PR #2](https://github.com/HuChengSheng/docker-gitlab/pull/2). These changes are on the [19.4 branch](https://github.com/HuChengSheng/docker-gitlab/tree/19.4) for a subsequent verified patch.
+Compared with `19.4.12`, the `19.4.13` build includes [PR #2](https://github.com/HuChengSheng/docker-gitlab/pull/2). GitLab Shell prepares its secret before Gitaly starts and preserves existing files. Backup names and Pages domains retain their literal values. Legacy Compose examples require an explicit database image.
 
 Run GitLab CE on an x86-64 or ARM64 Linux host with the same Docker image tag. This fork of `sameersbn/docker-gitlab` keeps the `/home/git/data` volume, environment variables and `app:start` entrypoint. PostgreSQL and Redis run as separate services. [Docker Hub](https://hub.docker.com/r/huchengsheng/gitlab) · [Quick start](#quick-start)
 
 ```sh
-docker pull huchengsheng/gitlab:19.4.12
+docker pull huchengsheng/gitlab:19.4.13
 ```
 
-This branch defaults to GitLab CE `19.4.12`. Check the rendered image with `docker compose config --images`. Remove stale `GITLAB_IMAGE_VERSION` overrides only after checking the [required stops](https://docs.gitlab.com/update/upgrade_paths/) and [background migrations](https://docs.gitlab.com/update/background_migrations/). The December 9 [patches](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-3-released/) add no migrations of their own.
+This branch defaults to GitLab CE `19.4.13`. Check the rendered image with `docker compose config --images`. Remove stale `GITLAB_IMAGE_VERSION` overrides only after checking the [required stops](https://docs.gitlab.com/update/upgrade_paths/) and [background migrations](https://docs.gitlab.com/update/background_migrations/).
 
-## Published images
+GitLab CE `19.4.13` includes the [critical December 15 patch](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) for `CVE-2026-151084`. Rails and Workhorse restrict image metadata handling. The image uses the matching GitLab CE ExifTool and Perl modules. Verify `exiftool -ver` reports at least `13.68` inside the container. Do not mount an older executable over it. This patch adds no database migrations or required environment variables. The default build pins the official CE source archive by commit and SHA-256. If verification fails, check the upstream release before retrying. Do not bypass the checksum. For custom Pages mTLS, list valid hostnames once in `tls-client-auth-domains` (comma-separated) or repeat the CLI flag. Test the original Host with and without a client certificate. Matching ignores case.
 
-| Release line | Verified patch tag |
+## Upstream security patches
+
+| Release line | Upstream version |
 | --- | --- |
-| `19.6` | `19.6.3` |
-| `19.5` | `19.5.10` |
-| `19.4` | `19.4.12` |
+| `19.6` | `19.6.4` |
+| `19.5` | `19.5.11` |
+| `19.4` | `19.4.13` |
 
-**Upgrading from 19.4 to 19.6 requires a stop at 19.5.** Upgrade to `19.5.10`, wait for background migrations to finish, then upgrade to `19.6.3`. [Upgrade guide](DOCKERHUB.md) · [GitLab upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
+**Upgrading from 19.4 to 19.6 requires a stop at 19.5.** Upgrade to `19.5.11`, wait for background migrations to finish, then upgrade to `19.6.4`. [Upgrade guide](DOCKERHUB.md) · [GitLab upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
 
 GitHub Actions builds each patch on native AMD64 and ARM64 runners and checks application startup before publishing the multi-platform tag. [Build and publish workflow](https://github.com/HuChengSheng/docker-gitlab/actions/workflows/publish.yml)
 
@@ -110,7 +112,7 @@ For other methods to install GitLab please refer to the [Official GitLab Install
 If you find this image useful here's how you can help:
 
 - Send a Pull Request with your awesome new features and bug fixes
-- Be a part of the community and help resolve [Issues](https://github.com/HuChengSheng/docker-gitlab/issues)
+- Help review [pull requests](https://github.com/HuChengSheng/docker-gitlab/pulls).
 - Support the development of this image with a [donation](http://www.damagehead.com/donate/)
 
 ## Team
@@ -136,7 +138,7 @@ Fedora and RHEL/CentOS users should try disabling selinux with `setenforce 0` an
 
 You may also set `DEBUG=true` to enable debugging of the entrypoint script, which could help you pinpoint any configuration issues.
 
-If using the latest docker version and/or disabling selinux does not fix the issue then please file an issue request on the [issues](https://github.com/HuChengSheng/docker-gitlab/issues) page.
+This repository has GitHub Issues disabled. For a reproducible packaging problem, check [existing pull requests](https://github.com/HuChengSheng/docker-gitlab/pulls) and submit a regression test or a fix as a pull request. Remove secrets from commands and logs before sharing them.
 
 In your issue report please make sure you provide the following information:
 
@@ -167,7 +169,7 @@ Run the other architecture separately with `arm64` and a different output path. 
 Automated builds of the image are available on [Dockerhub](https://hub.docker.com/r/huchengsheng/gitlab) and is the recommended method of installation.
 
 ```bash
-docker pull huchengsheng/gitlab:19.4.12
+docker pull huchengsheng/gitlab:19.4.13
 ```
 
 Build the same version from this checkout with `make build`.
@@ -233,7 +235,7 @@ Volumes can be mounted in docker by specifying the `-v` option in the docker run
 ```bash
 docker run --name gitlab -d \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.4.12
+    huchengsheng/gitlab:19.4.13
 ```
 
 ### Database
@@ -244,7 +246,7 @@ Use [docker-postgresql](https://github.com/HuChengSheng/docker-postgresql) and [
 | --- | --- | --- | --- |
 | PostgreSQL | `huchengsheng/postgresql:18.7` | `postgresql:5432` | `/var/lib/postgresql` |
 | Redis | `huchengsheng/redis:7.4.12` | `redis:6379` | `/data` |
-| GitLab CE | `huchengsheng/gitlab:19.4.12` | `gitlab:80` | `/home/git/data` |
+| GitLab CE | `huchengsheng/gitlab:19.4.13` | `gitlab:80` | `/home/git/data` |
 
 #### PostgreSQL
 
@@ -294,7 +296,7 @@ Redis runs in its own container. Keep port `6379` private. The default GitLab cl
 
 #### External Redis Server
 
-Set `REDIS_HOST`, `REDIS_PORT` (default `6379`) and `REDIS_DB_NUMBER` (default `0`). The published 19.4.12, 19.5.10 and 19.6.3 images predate the authenticated client and Sentinel changes in [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13). For those features use the [updated runtime and overlay](https://github.com/HuChengSheng/docker-gitlab/tree/master#redis-sentinel).
+Set `REDIS_HOST`, `REDIS_PORT` (default `6379`) and `REDIS_DB_NUMBER` (default `0`). The images on this maintenance branch predate the authenticated client and Sentinel changes in [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13). For those features use the [updated runtime and overlay](https://github.com/HuChengSheng/docker-gitlab/tree/master#redis-sentinel).
 
 #### Linking to Redis Container
 
@@ -315,7 +317,7 @@ If you are using Gmail then all you need to do is:
 docker run --name gitlab -d \
     --env 'SMTP_USER=USER@gmail.com' --env 'SMTP_PASS=PASSWORD' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.4.12
+    huchengsheng/gitlab:19.4.13
 ```
 
 Please refer the [Available Configuration Parameters](#available-configuration-parameters) section for the list of SMTP parameters that can be specified.
@@ -335,7 +337,7 @@ docker run --name gitlab -d \
     --env 'IMAP_USER=USER@gmail.com' --env 'IMAP_PASS=PASSWORD' \
     --env 'GITLAB_INCOMING_EMAIL_ADDRESS=USER+%{key}@gmail.com' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.4.12
+    huchengsheng/gitlab:19.4.13
 ```
 
 Please refer the [Available Configuration Parameters](#available-configuration-parameters) section for the list of IMAP parameters that can be specified.
@@ -419,7 +421,7 @@ docker run --name gitlab -d \
     --env 'GITLAB_SSH_PORT=10022' --env 'GITLAB_PORT=10443' \
     --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.4.12
+    huchengsheng/gitlab:19.4.13
 ```
 
 In this configuration, any requests made over the plain http protocol will automatically be redirected to use the https protocol. However, this is not optimal when using a load balancer.
@@ -435,7 +437,7 @@ docker run --name gitlab -d \
  --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
  --env 'NGINX_HSTS_MAXAGE=2592000' \
  --volume /srv/docker/gitlab/gitlab:/home/git/data \
- huchengsheng/gitlab:19.4.12
+ huchengsheng/gitlab:19.4.13
 ```
 
 If you want to completely disable HSTS set `NGINX_HSTS_ENABLED` to `false`.
@@ -458,7 +460,7 @@ docker run --name gitlab -d \
     --env 'GITLAB_SSH_PORT=10022' --env 'GITLAB_PORT=443' \
     --env 'GITLAB_HTTPS=true' --env 'SSL_SELF_SIGNED=true' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.4.12
+    huchengsheng/gitlab:19.4.13
 ```
 
 Again, drop the `--env 'SSL_SELF_SIGNED=true'` option if you are using CA certified SSL certificates.
@@ -506,7 +508,7 @@ Let's assume we want to deploy our application to '/git'. GitLab needs to know t
 docker run --name gitlab -it --rm \
     --env 'GITLAB_RELATIVE_URL_ROOT=/git' \
     --volume /srv/docker/gitlab/gitlab:/home/git/data \
-    huchengsheng/gitlab:19.4.12
+    huchengsheng/gitlab:19.4.13
 ```
 
 GitLab will now be accessible at the `/git` path, e.g. `http://www.example.com/git`.
@@ -733,14 +735,14 @@ Also the container processes seem to be executed as the host's user/group `1000`
 ```bash
 docker run --name gitlab -it --rm [options] \
     --env "USERMAP_UID=$(id -u git)" --env "USERMAP_GID=$(id -g git)" \
-    huchengsheng/gitlab:19.4.12
+    huchengsheng/gitlab:19.4.13
 ```
 
 When changing this mapping, all files and directories in the mounted data volume `/home/git/data` have to be re-owned by the new ids. This can be achieved automatically using the following command:
 
 ```bash
 docker run --name gitlab -d [OPTIONS] \
-    huchengsheng/gitlab:19.4.12 app:sanitize
+    huchengsheng/gitlab:19.4.13 app:sanitize
 ```
 
 #### Piwik
@@ -766,7 +768,7 @@ Here is a part of example `docker-compose.yml`:
 ````yml
 services:
   gitlab:
-    image: huchengsheng/gitlab:19.4.12
+    image: huchengsheng/gitlab:19.4.13
     environment:
     - GITLAB_FEATURE_FLAGS_DISABLE_TARGETS=auto_devops_banner_disabled,ci_enable_live_trace
     - GITLAB_FEATURE_FLAGS_ENABLE_TARGETS=git_push_create_all_pipelines,build_service_proxy
@@ -2495,7 +2497,7 @@ Execute the rake task to create a backup.
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.4.12 app:rake gitlab:backup:create
+    huchengsheng/gitlab:19.4.13 app:rake gitlab:backup:create
 ```
 
 A backup will be created in the backups folder of the [Data Store](#data-store). You can change the location of the backups using the `GITLAB_BACKUP_DIR` configuration parameter.
@@ -2530,14 +2532,14 @@ you need to prepare the database:
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.4.12 app:rake db:setup
+    huchengsheng/gitlab:19.4.13 app:rake db:setup
 ```
 
 Execute the rake task to restore a backup. Make sure you run the container in interactive mode `-it`.
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.4.12 app:rake gitlab:backup:restore
+    huchengsheng/gitlab:19.4.13 app:rake gitlab:backup:restore
 ```
 
 The list of all available backups will be displayed in reverse chronological order. Select the backup you want to restore and continue.
@@ -2546,7 +2548,7 @@ To avoid user interaction in the restore operation, specify the timestamp, date 
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.4.12 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
+    huchengsheng/gitlab:19.4.13 app:rake gitlab:backup:restore BACKUP=1515629493_2020_12_06_13.0.6
 ```
 
 When using `docker-compose` you may use the following command to execute the restore.
@@ -2595,7 +2597,7 @@ The `app:rake` command allows you to run gitlab rake tasks. To run a rake task s
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.4.12 app:rake gitlab:env:info
+    huchengsheng/gitlab:19.4.13 app:rake gitlab:env:info
 ```
 
 You can also use `docker exec` to run rake tasks on running gitlab instance. For example,
@@ -2608,7 +2610,7 @@ Similarly, to import bare repositories into GitLab project instance
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.4.12 app:rake gitlab:import:repos
+    huchengsheng/gitlab:19.4.13 app:rake gitlab:import:repos
 ```
 
 Or
@@ -2639,7 +2641,7 @@ Copy all the **bare** git repositories to the `repositories/` directory of the [
 
 ```bash
 docker run --name gitlab -it --rm [OPTIONS] \
-    huchengsheng/gitlab:19.4.12 app:rake gitlab:import:repos
+    huchengsheng/gitlab:19.4.13 app:rake gitlab:import:repos
 ```
 
 Watch the logs and your repositories should be available into your new gitlab container.
@@ -2648,7 +2650,7 @@ See [Rake Tasks](#rake-tasks) for more information on executing rake tasks.
 Usage when using `docker-compose` can also be found there.
 ### Upgrading
 
-1. Check the [mandatory upgrade stops](https://docs.gitlab.com/update/upgrade_paths/) and [database requirements](https://docs.gitlab.com/install/requirements/). From 19.4 to 19.6, stop at 19.5.10. Complete all background migrations before each next step.
+1. Check the [mandatory upgrade stops](https://docs.gitlab.com/update/upgrade_paths/) and [database requirements](https://docs.gitlab.com/install/requirements/). From 19.4 to 19.6, stop at 19.5.11. Complete all background migrations before each next step.
 2. Back up GitLab with the current version. Save its configuration, encryption keys, PostgreSQL and Redis data separately. Test a restore before replacing containers. Keep the original Compose project and volumes.
 3. Set `GITLAB_IMAGE_VERSION` to the next approved patch. Review the resolved images. Upgrade GitLab separately from database and Redis migrations.
 
@@ -2694,7 +2696,7 @@ You can also set your `docker-compose.yml` [healthcheck](https://docs.docker.com
 ```yml
 services:
   gitlab:
-    image: huchengsheng/gitlab:19.4.12
+    image: huchengsheng/gitlab:19.4.13
     healthcheck:
       test: ["CMD", "/usr/local/sbin/healthcheck"]
       interval: 1m

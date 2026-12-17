@@ -36,7 +36,7 @@ services:
 
   gitlab:
     restart: always
-    image: huchengsheng/gitlab:19.4.12
+    image: huchengsheng/gitlab:19.4.13
     volumes:
       - gitlab-data:/home/git/data
       - gitlab-logs:/var/log/gitlab

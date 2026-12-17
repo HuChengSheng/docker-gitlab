@@ -14,7 +14,7 @@ docker pull huchengsheng/gitlab:19.5.11
 
 This branch defaults to GitLab CE `19.5.11`. Check the rendered image with `docker compose config --images`. Remove stale `GITLAB_IMAGE_VERSION` overrides only after checking the [required stops](https://docs.gitlab.com/update/upgrade_paths/) and [background migrations](https://docs.gitlab.com/update/background_migrations/).
 
-GitLab CE `19.5.11` includes the [critical December 15 patch](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) for `CVE-2026-151084`. Rails and Workhorse restrict image metadata handling. The image uses the matching GitLab CE ExifTool and Perl modules. Verify `exiftool -ver` reports at least `13.68` inside the container. Do not mount an older executable over it. This patch adds no database migrations or required environment variables.
+GitLab CE `19.5.11` includes the [critical December 15 patch](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) for `CVE-2026-151084`. Rails and Workhorse restrict image metadata handling. The image uses the matching GitLab CE ExifTool and Perl modules. Verify `exiftool -ver` reports at least `13.68` inside the container. Do not mount an older executable over it. This patch adds no database migrations or required environment variables. The default build pins the official CE source archive by commit and SHA-256. If verification fails, check the upstream release before retrying. Do not bypass the checksum.
 
 ## Upstream security patches
 

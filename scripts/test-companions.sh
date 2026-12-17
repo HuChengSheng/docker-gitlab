@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercise published images or a local candidate in an isolated Compose project on a clean runner.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "Integration check failed at line $LINENO" >&2' ERR
 cd "$(dirname "$0")/.."
 project="gitlab-check-$$-$RANDOM"
 stack=(docker compose -p "$project" -f docker-compose.yml)
@@ -64,8 +65,15 @@ secret() {
 check_services() {
   "${gl[@]}" supervisorctl status core:gitaly gitlab:puma sidekiq gitlab:gitlab-workhorse
   "${gl[@]}" grep -Fq -- '-pages-domain pages.example.test' /etc/supervisor/conf.d/gitlab-pages.conf
-  "${gl[@]}" grep -Fq 'pages\.example\.test' /etc/nginx/conf.d/gitlab-pages.conf
+  # NGINX parses two backslashes in the file as one literal regex escape.
+  "${gl[@]}" grep -Fq 'pages\\.example\\.test' /etc/nginx/conf.d/gitlab-pages.conf
   "${gl[@]}" nginx -t
+  local probe="route-$RANDOM-$RANDOM"
+  "${gl[@]}" curl -sS --max-time 20 -H 'Host: probe.pages.example.test' "http://127.0.0.1/$probe-pages" -o /dev/null
+  "${gl[@]}" curl -sS --max-time 20 -H 'Host: probe.pagesXexampleXtest' "http://127.0.0.1/$probe-main" -o /dev/null
+  "${gl[@]}" grep -Fq "/$probe-pages" /var/log/gitlab/nginx/gitlab_pages_access.log
+  "${gl[@]}" grep -Fq "/$probe-main" /var/log/gitlab/nginx/gitlab_access.log
+  echo 'PASS NGINX routes the Pages host and rejects lookalikes'
   "${gl[@]}" curl -fsSL http://127.0.0.1/users/sign_in -o /dev/null
   "${pg[@]}" -c 'SELECT count(*) FROM users' | grep -Eq '^[1-9][0-9]*$'
   "${redis[@]}" ping | grep -qx PONG
@@ -84,7 +92,7 @@ echo 'PASS Shell secret, Pages, restart and persistence'
 "${stack[@]}" rm -f gitlab
 job=("${stack[@]}" run --rm -T --no-deps gitlab)
 "${job[@]}" app:rake gitlab:backup:create
-backup=$("${job[@]}" find /home/git/data/backups -name '*_gitlab_backup.tar' -size +0 -printf '%f\n')
+backup=$("${stack[@]}" run --rm -T --no-deps --entrypoint find gitlab /home/git/data/backups -name '*_gitlab_backup.tar' -size +0 -printf '%f\n')
 [[ $backup == *"${version}_gitlab_backup.tar" && $backup != *$'\n'* ]]
 echo "Backup: $backup"
 "${pg[@]}" -c 'DELETE FROM restore_probe'

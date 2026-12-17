@@ -112,7 +112,7 @@ GitHub Actions 在原生 AMD64 和 ARM64 运行器上分别构建每个补丁版
 如果这个镜像对你有帮助，欢迎通过以下方式参与项目。
 
 - 提交拉取请求，添加新功能或修复缺陷。
-- 加入社区，帮助解决[问题](https://github.com/HuChengSheng/docker-gitlab/issues)。
+- 帮助审查[拉取请求](https://github.com/HuChengSheng/docker-gitlab/pulls)。
 - 通过[捐赠](http://www.damagehead.com/donate/)支持镜像开发。
 
 ## 团队
@@ -138,7 +138,7 @@ Fedora 和 RHEL/CentOS 用户可以在隔离测试环境中用 `setenforce 0` �
 
 还可以设置 `DEBUG=true` 启用入口脚本的调试输出，以定位配置问题。
 
-如果升级 Docker 和排查 SELinux 后问题依旧，请到[问题页面](https://github.com/HuChengSheng/docker-gitlab/issues)提交反馈。
+本仓库未开启 GitHub Issues。若能复现镜像封装问题，请先查看[现有拉取请求](https://github.com/HuChengSheng/docker-gitlab/pulls)，再通过拉取请求提交回归测试或修复。分享命令和日志前，请先移除密钥等敏感信息。
 
 请在报告中提供以下信息。
 

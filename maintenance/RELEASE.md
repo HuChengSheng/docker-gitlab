@@ -36,3 +36,7 @@ Use the numeric branch as `SERIES` and the full official number as `VERSION`.
 Open one English PR per series. Verify its base and tested head immediately before merging. Check the merge tree equals the reviewed tree. Rerun the release check, then push the unused exact numeric tag at that merge. Never move an existing tag. Verify the Actions run, both Linux platforms, identical Docker Hub and GHCR indexes, and the GitHub Release digest. Record a fix as shipped only after those checks pass.
 
 Keep incomplete work in a draft. Preserve the logs and retry a code fix at most three times per candidate. After three unsuccessful repairs, open or update an English issue with the failure, attempts and next steps. Report infrastructure and permission blockers separately. Resume a partial release without republishing a verified tag.
+
+## Verify the public documentation
+
+After verifying both registries, check the default branch separately. Update the published patch table, links to the exact release and report, upgrade stops, changelog, Docker Hub guide and both complete READMEs. Use tagged deployment examples for published images. Check the companion Redis and PostgreSQL guides for stale references and keep development-only features separate. Verify both languages, anchors and rendered Compose images. Compare the public Docker Hub description with the reviewed guide and record any access blocker. Never create a tag to publish a documentation correction.

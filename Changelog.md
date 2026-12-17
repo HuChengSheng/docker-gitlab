@@ -1,7 +1,23 @@
 # Changelog
 
-This file only reflects the changes that are made in this image. Please refer to the upstream GitLab [CHANGELOG](https://
-gitlab.com/gitlab-org/gitlab-foss/blob/master/CHANGELOG.md) for the list of changes in GitLab.
+## December 17, 2026
+
+The following GitLab CE patches are available on Docker Hub and GHCR for Linux AMD64 and ARM64. Each release includes the [December 15 security update](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) for CVE-2026-151084, GitLab CE’s restricted ExifTool 13.68 and a checksum-verified CE source archive.
+
+| Release | Packaging changes | Validation |
+| --- | --- | --- |
+| [19.6.4](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.4) | [PR #4](https://github.com/HuChengSheng/docker-gitlab/pull/4) | [Upstream comparison and native recovery tests](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/maintenance/reports/19.6/19.6.4.md) |
+| [19.5.11](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.11) | [PR #3](https://github.com/HuChengSheng/docker-gitlab/pull/3) | [Upstream comparison and native recovery tests](https://github.com/HuChengSheng/docker-gitlab/blob/19.5.11/maintenance/reports/19.5/19.5.11.md) |
+| [19.4.13](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.13) | [PR #2](https://github.com/HuChengSheng/docker-gitlab/pull/2) | [Upstream comparison and native recovery tests](https://github.com/HuChengSheng/docker-gitlab/blob/19.4.13/maintenance/reports/19.4/19.4.13.md) |
+
+- Initialize the Shell secret before starting Gitaly and retain existing secrets.
+- Preserve literal backup names and escape Pages domains only in NGINX.
+- Require an explicit database image in legacy Compose examples. Keep PostgreSQL 18.7 and Redis 7.4.12 in the main release example.
+- When upgrading from 19.4 to 19.6, stop at 19.5.11 and finish all background migrations before continuing. Preserve the original keys and verify backups on isolated storage first.
+
+The Redis authentication and Sentinel changes in [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13) require the separate [master overlay](README.md#redis-sentinel). They are absent from these patch images.
+
+For GitLab application changes, see the [upstream changelog](https://gitlab.com/gitlab-org/gitlab-foss/-/blob/master/CHANGELOG.md).
 
 ## 18.4.1
 

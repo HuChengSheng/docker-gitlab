@@ -3,6 +3,7 @@
 ## 19.6.4
 
 - Apply the [GitLab security patch](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) for CVE-2026-151084. Use the matching CE image’s restricted ExifTool and modules and check the minimum version at build time.
+- Pin the official CE source archive by commit and SHA-256 to avoid failed large Git fetches. Preserve the Rails revision and explicit version overrides.
 - Test unpublished images on isolated volumes, including restart, Pages, backup and recovery.
 - Prepare the Shell secret link before Gitaly starts so an empty database can pass the initial GitLab setup check.
 - Add a single-platform OCI build path for overlay workers. Preserve literal backup names, Pages domains and explicit template arguments.

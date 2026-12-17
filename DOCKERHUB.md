@@ -8,13 +8,14 @@ Host Git repositories, review merge requests and run GitLab CI/CD pipelines. Thi
 
 | Patch tag | Series tag | When to use it |
 | --- | --- | --- |
-| [19.6.4](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.4) | `19.6` | Default in the Compose example |
+| `19.7.0` | `19.7` | Target for this checkout. Verify publication in [Releases](https://github.com/HuChengSheng/docker-gitlab/releases) before pulling. |
+| [19.6.4](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.4) | `19.6` | Previous stable minor |
 | [19.5.11](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.11) | `19.5` | Required upgrade stop between 19.4 and 19.6 |
-| [19.4.13](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.13) | `19.4` | Existing installations on the 19.4 series |
+| [19.4.13](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.13) | `19.4` | Historical only |
 
-Use a patch tag to reproduce a deployment. Both Linux architectures share one tag. The same release is also available as `ghcr.io/huchengsheng/gitlab:19.6.4`.
+Use a patch tag to reproduce a deployment. Both Linux architectures share one tag. The same release is also available as `ghcr.io/huchengsheng/gitlab:19.7.0`.
 
-All three patches fix [CVE-2026-151084](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/). Keep GitLab CE’s bundled ExifTool 13.68 and matching Perl modules. These releases prepare the Shell secret before Gitaly starts, preserve existing secrets and backup names, and escape Pages domains in NGINX.
+These images address [CVE-2026-151084](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/). Keep GitLab CE’s bundled ExifTool 13.68 and matching Perl modules. These releases prepare the Shell secret before Gitaly starts, preserve existing secrets and backup names, and escape Pages domains in NGINX.
 
 ## Start a new installation
 
@@ -22,10 +23,10 @@ Use a Linux host with enough memory and disk for GitLab, its database and backup
 
 ### 1. Download the Compose configuration
 
-Run these commands in a new directory. The [Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/docker-compose.yml) starts all three services. The GitLab image alone expects an existing PostgreSQL database and Redis endpoint.
+Run these commands in a new directory. The [Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/docker-compose.yml) starts all three services. The GitLab image alone expects an existing PostgreSQL database and Redis endpoint.
 
 ```sh
-curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.6.4/docker-compose.yml
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/HuChengSheng/docker-gitlab/19.7.0/docker-compose.yml
 docker compose version
 ```
 
@@ -73,7 +74,7 @@ For an external database, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB
 
 For a standalone Redis instance, set `REDIS_HOST` and `REDIS_PORT`. The base Compose file waits for `huchengsheng/redis:7.4.12` to become healthy. The [companion Redis guide](https://github.com/HuChengSheng/docker-redis#use-with-gitlab) covers persistence and migration. GitLab does not support Redis Cluster.
 
-**Sentinel deployments** require the newer startup code in the repository. The three patch images listed above do not include the authenticated client or Sentinel support. Follow the [Sentinel build and deployment guide](https://github.com/HuChengSheng/docker-gitlab/blob/master/README.md#redis-sentinel) to build from the updated checkout. Its example creates separate Redis volumes. Plan data migration before switching an existing instance.
+**Redis authentication and Sentinel** are built into the 19.7 series. Follow the [Sentinel guide](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/README.md#redis-sentinel). Use a separate project for the example and migrate any existing Redis data explicitly.
 
 ## Back up, restore and upgrade
 
@@ -86,7 +87,9 @@ docker compose exec -T gitlab ls -lh /home/git/data/backups
 
 Copy the archive off the host and store the original encryption keys and configuration separately. Back up external object storage independently. Test restoration with the same GitLab version and edition on isolated volumes. [Restore instructions](https://github.com/HuChengSheng/docker-gitlab/blob/master/README.md#restoring-backups) · [GitLab backup documentation](https://docs.gitlab.com/administration/backup_restore/)
 
-To upgrade from 19.4, set `GITLAB_IMAGE_VERSION=19.5.11` in the Compose directory's `.env` file. Run the following commands and wait for the instance to become ready. Confirm all [background migrations](https://docs.gitlab.com/update/background_migrations/) have finished before repeating with `GITLAB_IMAGE_VERSION=19.6.4`. Older installations may need earlier stops. [Upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
+Before upgrading to 19.7, reserve space for PostgreSQL rows and WAL during [BackfillAllDiffCommitsToPartitioned](https://docs.gitlab.com/update/versions/gitlab_19_changes/). Monitor Sidekiq and `migrations.log`. Pause if space runs low. To roll back, restore the matching backup and original keys on the previous image.
+
+To upgrade from 19.4, set `GITLAB_IMAGE_VERSION=19.5.11` in the Compose directory's `.env` file. Run the following commands and wait for the instance to become ready. Confirm all [background migrations](https://docs.gitlab.com/update/background_migrations/) have finished before repeating with `GITLAB_IMAGE_VERSION=19.7.0`. Older installations may need earlier stops. [Upgrade paths](https://docs.gitlab.com/update/upgrade_paths/)
 
 ```sh
 docker compose config --images
@@ -103,4 +106,4 @@ docker compose logs --tail 60 gitlab
 
 ## Source and support
 
-[Image Dockerfile](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/Dockerfile) · [Builds](https://github.com/HuChengSheng/docker-gitlab/actions) · [GitHub Packages](https://github.com/HuChengSheng/docker-gitlab/pkgs/container/gitlab) · [GitLab CE source](https://gitlab.com/gitlab-org/gitlab-foss) · [GitLab administration](https://docs.gitlab.com/administration/) · [Upstream image project](https://github.com/sameersbn/docker-gitlab)
+[Image Dockerfile](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/Dockerfile) · [Builds](https://github.com/HuChengSheng/docker-gitlab/actions) · [GitHub Packages](https://github.com/HuChengSheng/docker-gitlab/pkgs/container/gitlab) · [GitLab CE source](https://gitlab.com/gitlab-org/gitlab-foss) · [GitLab administration](https://docs.gitlab.com/administration/) · [Upstream image project](https://github.com/sameersbn/docker-gitlab)

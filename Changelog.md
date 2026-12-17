@@ -1,5 +1,12 @@
 # Changelog
 
+## [19.7.0](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.7.0) — December 17, 2026
+
+- Package [GitLab CE 19.7.0](https://docs.gitlab.com/releases/19/gitlab-19-7-released/) with Shell 14.63.0, Gitaly and Pages 19.7.0. Verify the source archive and Yarn 4.18.1. Require Node.js 22.23.0 or newer in the 22.x series.
+- Include [authenticated Redis and Sentinel](https://github.com/HuChengSheng/docker-gitlab/pull/13) directly. Use the matching overlay without a custom GitLab image. Preserve the Shell secret, Pages, backup and Compose safeguards from 19.6.4.
+- Reserve PostgreSQL space for [background migration](https://docs.gitlab.com/update/versions/gitlab_19_changes/) data and WAL. Test restoration with the previous image before upgrading. From 19.4, stop at 19.5.11 and wait for background migrations. Restore the matching previous backup and original secrets for rollback. Keep 19.4 for historical use.
+- [Native Linux AMD64 and ARM64 results](https://github.com/HuChengSheng/docker-gitlab/blob/19.7.0/maintenance/reports/19.7/19.7.0.md) cover restart, database recovery, authenticated Sentinel promotion and Sidekiq processing. Check Go TLS handshakes across proxies.
+
 ## December 17, 2026
 
 The following GitLab CE patches are available on Docker Hub and GHCR for Linux AMD64 and ARM64. Each release includes the [December 15 security update](https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-6-4-released/) for CVE-2026-151084, GitLab CE’s restricted ExifTool 13.68 and a checksum-verified CE source archive.
@@ -15,7 +22,7 @@ The following GitLab CE patches are available on Docker Hub and GHCR for Linux A
 - Require an explicit database image in legacy Compose examples. Keep PostgreSQL 18.7 and Redis 7.4.12 in the main release example.
 - When upgrading from 19.4 to 19.6, stop at 19.5.11 and finish all background migrations before continuing. Preserve the original keys and verify backups on isolated storage first.
 
-The Redis authentication and Sentinel changes in [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13) require the separate [master overlay](README.md#redis-sentinel). They are absent from these patch images.
+The 19.4.13, 19.5.11 and 19.6.4 images do not include the Redis authentication and Sentinel changes from [PR #13](https://github.com/HuChengSheng/docker-gitlab/pull/13). Use [19.7.0 with its matching overlay](README.md#redis-sentinel) after completing the required upgrade stops.
 
 For GitLab application changes, see the [upstream changelog](https://gitlab.com/gitlab-org/gitlab-foss/-/blob/master/CHANGELOG.md).
 

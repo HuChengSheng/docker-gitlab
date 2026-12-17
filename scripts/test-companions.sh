@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Exercise the published images in an isolated Compose project on a clean runner.
+# Exercise published images or a local candidate in an isolated Compose project on a clean runner.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 project="gitlab-check-$$-$RANDOM"
 stack=(docker compose -p "$project" -f docker-compose.yml)
+if [[ -n ${1:-} ]]; then
+  stack+=(-f scripts/candidate.yml)
+fi
 trap '"${stack[@]}" down --timeout 15 --volumes' EXIT
 version=$(cat VERSION)
 images=$("${stack[@]}" config --images)
-for image in "gitlab:$version" postgresql:18.7 redis:7.4.12; do
+for image in "gitlab:${GITLAB_IMAGE_VERSION:-$version}" postgresql:18.7 redis:7.4.12; do
   grep -Fxq "huchengsheng/$image" <<< "$images"
 done
 
@@ -25,23 +28,69 @@ redis=("${stack[@]}" exec -T redis redis-admin --raw)
 "${redis[@]}" get companion-check | grep -qx persisted
 "${redis[@]}" del companion-check
 
-"${stack[@]}" pull gitlab
-docker run --rm --entrypoint /bin/bash "huchengsheng/gitlab:$version" -ec '
+if [[ -z ${1:-} ]]; then "${stack[@]}" pull gitlab; fi
+docker run --rm --entrypoint /bin/bash "${1:-huchengsheng/gitlab:$version}" -ec '
   for major in 17 18; do
     /usr/lib/postgresql/$major/bin/pg_dump --version
     /usr/lib/postgresql/$major/bin/psql --version
   done'
 "${stack[@]}" up -d --no-deps gitlab
 gl=("${stack[@]}" exec -T gitlab)
-for _ in {1..180}; do
-  if "${gl[@]}" curl -fs --max-time 5 'http://127.0.0.1/-/readiness?all=1' >/dev/null; then
-    "${gl[@]}" curl -fsS http://127.0.0.1/users/sign_in -o /dev/null
-    "${gl[@]}" grep -Fx '18 postgresql:5432 gitlabhq_production' /home/git/.postgresqlrc
-    echo "GitLab $version is ready with PostgreSQL and Redis"
-    exit 0
-  fi
-  if [[ $(docker inspect -f '{{.RestartCount}}' "$("${stack[@]}" ps -aq gitlab)") -ge 2 ]]; then break; fi
-  sleep 5
-done
-"${stack[@]}" logs --tail 40 gitlab
-exit 1
+ready() {
+  for _ in {1..180}; do
+    if "${gl[@]}" curl -fs --max-time 5 'http://127.0.0.1/-/readiness?all=1' >/dev/null; then
+      "${gl[@]}" curl -fsS http://127.0.0.1/users/sign_in -o /dev/null
+      "${gl[@]}" grep -Fx '18 postgresql:5432 gitlabhq_production' /home/git/.postgresqlrc
+      echo "GitLab $version is ready with PostgreSQL and Redis"
+      return 0
+    fi
+    if [[ $(docker inspect -f '{{.RestartCount}}' "$("${stack[@]}" ps -aq gitlab)") -ge 2 ]]; then break; fi
+    sleep 5
+  done
+  "${stack[@]}" logs --tail 40 gitlab
+  exit 1
+}
+ready
+if [[ -z ${1:-} ]]; then exit 0; fi
+
+# Check the startup sequence and a real restore on this project's private volumes.
+secret() {
+  "${gl[@]}" bash -ec '
+    test -s .gitlab_shell_secret
+    test .gitlab_shell_secret -ef /home/git/gitlab-shell/.gitlab_shell_secret
+    sha256sum .gitlab_shell_secret
+  '
+}
+check_services() {
+  "${gl[@]}" supervisorctl status core:gitaly gitlab:puma sidekiq gitlab:gitlab-workhorse
+  "${gl[@]}" grep -Fq -- '-pages-domain pages.example.test' /etc/supervisor/conf.d/gitlab-pages.conf
+  "${gl[@]}" grep -Fq 'pages\.example\.test' /etc/nginx/conf.d/gitlab-pages.conf
+  "${gl[@]}" nginx -t
+  "${gl[@]}" curl -fsSL http://127.0.0.1/users/sign_in -o /dev/null
+  "${pg[@]}" -c 'SELECT count(*) FROM users' | grep -Eq '^[1-9][0-9]*$'
+  "${redis[@]}" ping | grep -qx PONG
+}
+check_services
+before=$(secret)
+"${gl[@]}" touch /home/git/data/.volume-check
+"${stack[@]}" restart gitlab
+ready
+check_services
+test "$(secret)" = "$before"
+"${gl[@]}" test -f /home/git/data/.volume-check
+echo 'PASS Shell secret, Pages, restart and persistence'
+"${pg[@]}" -c 'CREATE TABLE restore_probe(id int); INSERT INTO restore_probe VALUES (42)'
+"${stack[@]}" stop gitlab
+"${stack[@]}" rm -f gitlab
+job=("${stack[@]}" run --rm -T --no-deps gitlab)
+"${job[@]}" app:rake gitlab:backup:create
+backup=$("${job[@]}" find /home/git/data/backups -name '*_gitlab_backup.tar' -size +0 -printf '%f\n')
+[[ $backup == *"${version}_gitlab_backup.tar" && $backup != *$'\n'* ]]
+echo "Backup: $backup"
+"${pg[@]}" -c 'DELETE FROM restore_probe'
+"${job[@]}" app:rake gitlab:backup:restore "BACKUP=${backup%_gitlab_backup.tar}" force=yes
+test "$("${pg[@]}" -c 'SELECT id FROM restore_probe')" = 42
+"${stack[@]}" up -d --no-deps gitlab
+ready
+check_services
+echo 'PASS backup and restore'

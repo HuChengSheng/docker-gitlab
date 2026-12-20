@@ -47,10 +47,13 @@ def check(directory, settings, expected_password, expected_sentinel=None):
 with tempfile.TemporaryDirectory() as tmp:
     directory = Path(tmp)
     password = 'test: "quoted" <%= 123 %> # unicode-π'
-    secret = directory / "password"
-    secret.write_text(password + "\n")
     check(directory, {}, None)
     check(directory, {"REDIS_PASSWORD": password}, password)
-    check(directory, {"REDIS_PASSWORD_FILE": str(secret)}, password, password)
+    # Read the secret through a pipe so the test never creates a plaintext file.
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as source:
+        with os.fdopen(write_fd, "wb") as writer:
+            writer.write((password + "\n").encode())
+        check(directory, {"REDIS_PASSWORD_FILE": f"/proc/self/fd/{source.fileno()}"}, password, password)
     check(directory, {"REDIS_PASSWORD": password, "REDIS_SENTINEL_PASSWORD": "test-monitor"}, password, "test-monitor")
 print("Redis and Sentinel credential rendering passed")

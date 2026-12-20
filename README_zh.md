@@ -1,6 +1,6 @@
 # 适用于 AMD64 和 ARM64 的 GitLab 社区版镜像
 
-[README](README.md) | [中文文档](README_zh.md)
+[README](README.md) | [中文文档](README_zh.md) · [安全政策与私密漏洞报告](SECURITY.md)
 
 [发布检查清单](maintenance/RELEASE.md) · 已发布版本 [19.7.0](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.7.0) · [19.6.4](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.4) · [19.5.11](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.11) · [19.4.13](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.13)
 
@@ -138,7 +138,7 @@ Docker 迭代频繁，请尽量安装最新版。你遇到的问题可能已在�
 wget -qO- https://get.docker.com/ | sh
 ```
 
-Fedora 和 RHEL/CentOS 用户可以在隔离测试环境中用 `setenforce 0` 临时切换 SELinux 模式，确认问题是否与策略有关。如果问题消失，请检查宿主机策略。也可考虑改用 Ubuntu。红帽不建议长期停用 SELinux。排查后请恢复原有保护。
+遇到 SELinux 访问错误时，请在强制模式下检查审计日志和挂载目录的安全标签。
 
 还可以设置 `DEBUG=true` 启用入口脚本的调试输出，以定位配置问题。
 

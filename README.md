@@ -1,6 +1,6 @@
 # GitLab Community Edition for AMD64 and ARM64
 
-[README](README.md) | [中文文档](README_zh.md)
+[README](README.md) | [中文文档](README_zh.md) · [Security policy](SECURITY.md)
 
 [Release checklist](maintenance/RELEASE.md) · Published versions [19.7.0](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.7.0) · [19.6.4](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.6.4) · [19.5.11](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.5.11) · [19.4.13](https://github.com/HuChengSheng/docker-gitlab/releases/tag/19.4.13)
 
@@ -138,11 +138,11 @@ Install the most recent version of the Docker Engine for your platform using the
 wget -qO- https://get.docker.com/ | sh
 ```
 
-Fedora and RHEL/CentOS users should try disabling selinux with `setenforce 0` and check if resolves the issue. If it does than there is not much that I can help you with. You can either stick with selinux disabled (not recommended by redhat) or switch to using ubuntu.
+For SELinux access errors, check the audit log and the labels on the mounted data directory while keeping enforcement enabled.
 
 You may also set `DEBUG=true` to enable debugging of the entrypoint script, which could help you pinpoint any configuration issues.
 
-If using the latest docker version and/or disabling selinux does not fix the issue then please file an issue request on the [issues](https://github.com/HuChengSheng/docker-gitlab/issues) page.
+For other problems, [open a public issue](https://github.com/HuChengSheng/docker-gitlab/issues).
 
 In your issue report please make sure you provide the following information:
 

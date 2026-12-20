@@ -45,7 +45,7 @@ vercmp() {
 ## Execute a command as GITLAB_USER
 exec_as_git() {
   if [[ $(whoami) == ${GITLAB_USER} ]]; then
-    $@
+    "$@"
   else
     sudo -HEu ${GITLAB_USER} "$@"
   fi
@@ -80,20 +80,20 @@ update_template() {
 
   [[ ! -f ${FILE} ]] && return 1
 
-  local VARIABLES=($@)
+  local VARIABLES=("$@")
   local USR=$(stat -c %U ${FILE})
   local tmp_file=$(mktemp)
   cp -a "${FILE}" ${tmp_file}
 
   local variable
-  for variable in ${VARIABLES[@]}; do
+  for variable in "${VARIABLES[@]}"; do
     # Keep the compatibilty: {{VAR}} => ${VAR}
-    sed -ri "s/[{]{2}$variable[}]{2}/\${$variable}/g" ${tmp_file}
+    sed -ri "s/[{]{2}${variable}[}]{2}/\${${variable}}/g" "${tmp_file}"
   done
 
   # Replace placeholders
   (
-    export ${VARIABLES[@]}
+    export "${VARIABLES[@]}"
     local IFS=":"; sudo -HEu ${USR} envsubst "${VARIABLES[*]/#/$}" < ${tmp_file} > ${FILE}
   )
   rm -f ${tmp_file}
@@ -2359,7 +2359,7 @@ execute_raketask() {
     supervisorctl stop gitlab_extensions:*
     supervisorctl stop gitlab:*
     interactive=true
-    for arg in $@
+    for arg in "$@"
     do
       if [[ $arg == BACKUP=* ]]; then
         interactive=false
@@ -2401,7 +2401,7 @@ execute_raketask() {
     sanitize_datadir
   fi
   echo "Running raketask ${1}..."
-  exec_as_git bundle exec rake $@ ${BACKUP:+BACKUP=$BACKUP}
+  exec_as_git bundle exec rake "$@" ${BACKUP:+"BACKUP=$BACKUP"}
 }
 
 generate_registry_certificates() {

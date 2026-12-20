@@ -58,26 +58,44 @@ def wait_ready():
     sys.exit("No reachable Redis primary. Check credentials, group and endpoints.")
 
 
-def render(path, cable):
+def credential_references(owner):
+    credentials = {}
+    if password:
+        credentials["password"] = password
+    if sentinels and sentinel_password:
+        credentials["sentinel_password"] = sentinel_password
+    if not credentials:
+        return {}
+
+    # The probe can read root-only Docker secrets. Rails workers and scheduled
+    # backups run as git and may have no access to the original environment.
+    helper = Path(__file__).resolve().with_name("redis_credentials.rb")
+    result = subprocess.run(
+        ["ruby", str(helper), str(owner)], input=json.dumps(credentials),
+        text=True, stdout=subprocess.PIPE, check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def render(path, cable, references):
     template = path.read_text()
     marker = "  url: redis://{{REDIS_HOST}}:{{REDIS_PORT}}/{{REDIS_DB_NUMBER}}"
     if template.count(marker) != 1:
         sys.exit(f"Expected the stock Redis URL placeholder in {path}")
     options = {"url": f"redis://{host}:{server['port']}/{db}"}
-    if password:
-        options["password"] = password
     if sentinels:
         # Action Cable only symbolizes top-level keys. The Redis client also
         # accepts URI strings for Sentinel endpoints.
         options["sentinels"] = [
             "redis://{host}:{port}".format(**node) for node in sentinels
         ] if cable else sentinels
-        if sentinel_password:
-            options["sentinel_password"] = sentinel_password
     # Literal YAML scalars must also be safe when Rails processes ERB.
     block = "\n".join(f"  {key}: {json.dumps(value)}" for key, value in options.items())
+    block = block.replace("<", r"\u003c")
+    for name, expression in references.items():
+        block += f"\n  {name}: {expression}"
     path.chmod(0o600)
-    path.write_text(template.replace(marker, block.replace("<", r"\u003c")))
+    path.write_text(template.replace(marker, block))
 
 
 if __name__ == "__main__":
@@ -98,5 +116,7 @@ if __name__ == "__main__":
     if not db.isdigit():
         sys.exit("Invalid REDIS_DB_NUMBER")
     wait_ready()
-    render(Path(sys.argv[1]), False)
-    render(Path(sys.argv[2]), True)
+    resque, cable = map(Path, sys.argv[1:3])
+    references = credential_references(resque.stat().st_uid)
+    render(resque, False, references)
+    render(cable, True, references)

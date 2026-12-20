@@ -5,6 +5,8 @@ on:
       - .github/workflows/redis-sentinel.yml
       - assets/runtime/functions
       - assets/runtime/scripts/redis_config.py
+      - assets/runtime/scripts/redis_credentials.rb
+      - scripts/test-redis-credentials.py
       - docker-compose.redis-sentinel.yml
       - scripts/test-redis-sentinel.sh
 permissions:
